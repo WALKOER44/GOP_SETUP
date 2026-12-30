@@ -104,6 +104,28 @@
   }
 }
 
+/* Lightweight page-transition used when switching sidebar sections or tabs. */
+@keyframes gop-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.gop-page-enter {
+  animation: gop-page-in 180ms cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gop-page-enter {
+    animation: none;
+  }
+}
+
 @layer components {
   .gop-card {
     @apply bg-surface p-5 sm:p-6;

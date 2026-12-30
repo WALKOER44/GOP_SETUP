@@ -2,9 +2,10 @@
   import { onMount } from 'svelte';
   import { Pause, Play } from '@lucide/svelte';
 
-  import { asMessage, fetchPerformanceSnapshot, isTauriRuntime } from '../api';
+  import { isTauriRuntime } from '../api';
   import StatusBadge from '../components/StatusBadge.svelte';
   import { formatBytes, formatMhz, formatPercent, formatRate, formatTimestamp } from '../format';
+  import { subscribePerformance } from '../livePerf';
   import type { PerformanceSnapshot } from '../types';
 
   let perf = $state<PerformanceSnapshot | null>(null);
@@ -12,45 +13,9 @@
   let running = $state(true);
   let cpuHistory = $state<number[]>([]);
   let memHistory = $state<number[]>([]);
-  let timer: number | undefined;
-
-  async function poll(): Promise<void> {
-    if (!isTauriRuntime()) {
-      error = 'Launch the GOP desktop shell to sample live performance counters.';
-      running = false;
-      return;
-    }
-    try {
-      const snapshot = await fetchPerformanceSnapshot();
-      perf = snapshot;
-      error = null;
-      cpuHistory = [...cpuHistory.slice(-59), snapshot.cpu.usage_percent];
-      memHistory = [...memHistory.slice(-59), snapshot.memory.usage_percent];
-    } catch (err) {
-      error = asMessage(err);
-    }
-  }
-
-  function start(): void {
-    if (timer !== undefined) return;
-    timer = window.setInterval(() => void poll(), 1500);
-  }
-
-  function stop(): void {
-    if (timer !== undefined) {
-      window.clearInterval(timer);
-      timer = undefined;
-    }
-  }
 
   function toggle(): void {
     running = !running;
-    if (running) {
-      void poll();
-      start();
-    } else {
-      stop();
-    }
   }
 
   function sparkline(points: number[]): string {
@@ -65,8 +30,20 @@
   }
 
   onMount(() => {
-    void poll().then(() => start());
-    return () => stop();
+    if (!isTauriRuntime()) {
+      error = 'Launch the GOP desktop shell to sample live performance counters.';
+      running = false;
+      return;
+    }
+    return subscribePerformance((snapshot, sampleError) => {
+      if (sampleError) error = sampleError;
+      if (!snapshot) return;
+      error = null;
+      if (!running) return;
+      perf = snapshot;
+      cpuHistory = [...cpuHistory.slice(-59), snapshot.cpu.usage_percent];
+      memHistory = [...memHistory.slice(-59), snapshot.memory.usage_percent];
+    });
   });
 </script>
 

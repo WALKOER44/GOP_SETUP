@@ -2,9 +2,17 @@
   import { onMount } from 'svelte';
 
   import { fetchAppInfo, isTauriRuntime, type AppInfoState } from './lib/appInfo';
+  import DynamicIsland from './lib/components/DynamicIsland.svelte';
   import Sidebar from './lib/components/Sidebar.svelte';
+  import TabBar from './lib/components/TabBar.svelte';
   import Topbar from './lib/components/Topbar.svelte';
-  import { dashboardItem, findNavItem } from './lib/nav';
+  import {
+    dashboardItem,
+    findNavItem,
+    sectionForItem,
+    sectionItems,
+    type NavSection,
+  } from './lib/nav';
   import DashboardView from './lib/views/DashboardView.svelte';
   import DriversView from './lib/views/DriversView.svelte';
   import HardwareView from './lib/views/HardwareView.svelte';
@@ -30,10 +38,15 @@
       : 'light',
   );
   let activeId = $state<string>(dashboardItem.id);
+  let lastTabBySection = $state<Record<string, string>>({});
   let mobileNavOpen = $state(false);
   let appInfo = $state<AppInfoState>({ status: 'loading' });
+  let mainEl = $state<HTMLElement | null>(null);
 
   let activeItem = $derived(findNavItem(activeId));
+  let activeSection = $derived(sectionForItem(activeId));
+  let activeTabs = $derived(sectionItems(activeSection));
+  let activeViewKey = $derived(viewKeyFor(activeItem.id));
   let appVersion = $derived(appInfo.status === 'ready' ? appInfo.info.version : '—');
 
   $effect(() => {
@@ -43,6 +56,12 @@
     } catch {
       // Storage can be unavailable; the theme still applies for this session.
     }
+  });
+
+  $effect(() => {
+    // Reset scroll position whenever the visible page changes.
+    void activeId;
+    mainEl?.scrollTo({ top: 0 });
   });
 
   async function refreshAppInfo(): Promise<void> {
@@ -76,7 +95,41 @@
 
   function selectItem(id: string): void {
     activeId = id;
+    const section = sectionForItem(id);
+    lastTabBySection = { ...lastTabBySection, [section.key]: id };
     mobileNavOpen = false;
+  }
+
+  /** Sub-tabs handled by the same view component share a key so switching
+   *  between them keeps state/polling alive instead of remounting. */
+  function viewKeyFor(id: string): string {
+    if (['cpu', 'gpu', 'ram', 'storage', 'network', 'motherboard', 'peripherals'].includes(id)) {
+      return 'hardware';
+    }
+    if (
+      [
+        'storage-overview',
+        'space-analyzer',
+        'folder-explorer',
+        'large-files',
+        'duplicates',
+        'cleanup',
+      ].includes(id)
+    ) {
+      return 'storage';
+    }
+    if (['driver-scan', 'driver-manager', 'driver-history'].includes(id)) return 'drivers';
+    if (['apps', 'network-lab', 'fix-center', 'rescue-center', 'assistant'].includes(id)) {
+      return 'maintenance';
+    }
+    return id;
+  }
+
+  function selectSection(section: NavSection): void {
+    const remembered = lastTabBySection[section.key];
+    const target =
+      remembered && section.itemIds.includes(remembered) ? remembered : section.itemIds[0];
+    selectItem(target);
   }
 </script>
 
@@ -88,19 +141,21 @@
 
 <a class="gop-skip-link" href="#gop-main">Skip to main content</a>
 
+<DynamicIsland />
+
 <div class="bg-bg text-fg flex h-screen overflow-hidden">
   <Sidebar
-    {activeId}
+    activeSectionKey={activeSection.key}
     open={mobileNavOpen}
     version={appVersion}
-    onSelect={selectItem}
+    onSelect={selectSection}
     onClose={() => (mobileNavOpen = false)}
   />
 
   <div class="flex min-w-0 flex-1 flex-col">
     <Topbar
       title={activeItem.label}
-      group={activeItem.group}
+      group={activeSection.label}
       {theme}
       menuOpen={mobileNavOpen}
       onToggleTheme={toggleTheme}
@@ -108,43 +163,59 @@
     />
 
     <main
+      bind:this={mainEl}
       id="gop-main"
       tabindex="-1"
       class="gop-scroll flex-1 overflow-y-auto px-4 py-5 outline-none sm:px-6 lg:px-8 lg:py-8"
     >
       <div class="mx-auto w-full max-w-6xl">
-        {#if activeItem.id === dashboardItem.id}
-          <DashboardView {appInfo} onRetry={refreshAppInfo} onNavigate={selectItem} />
-        {:else if ['cpu', 'gpu', 'ram', 'storage', 'network', 'motherboard', 'peripherals'].includes(activeItem.id)}
-          <HardwareView item={activeItem} />
-        {:else if activeItem.id === 'performance'}
-          <PerformanceView />
-        {:else if activeItem.id === 'relationship'}
-          <RelationshipView />
-        {:else if ['storage-overview', 'space-analyzer', 'folder-explorer', 'large-files', 'duplicates', 'cleanup'].includes(activeItem.id)}
-          <StorageView item={activeItem} />
-        {:else if ['driver-scan', 'driver-manager', 'driver-history'].includes(activeItem.id)}
-          <DriversView item={activeItem} />
-        {:else if ['apps', 'network-lab', 'fix-center', 'rescue-center', 'assistant'].includes(activeItem.id)}
-          <MaintenanceView item={activeItem} />
-        {:else if activeItem.id === 'security-center'}
-          <SecurityView onNavigate={selectItem} />
-        {:else if activeItem.id === 'test-lab'}
-          <TestLabView />
-        {:else if activeItem.id === 'reports'}
-          <ReportsView />
-        {:else if activeItem.id === 'plugins'}
-          <PluginsView />
-        {:else if activeItem.id === 'updates'}
-          <UpdatesView />
-        {:else if activeItem.id === 'settings'}
-          <SettingsView {theme} onToggleTheme={toggleTheme} />
-        {:else}
-          <PlaceholderView
-            item={activeItem}
-            onBackToDashboard={() => selectItem(dashboardItem.id)}
-          />
+        {#if activeTabs.length > 1}
+          <div class="mb-5">
+            <TabBar
+              items={activeTabs}
+              {activeId}
+              label={activeSection.label}
+              onSelect={selectItem}
+            />
+          </div>
         {/if}
+
+        {#key activeViewKey}
+          <div class="gop-page-enter">
+            {#if activeItem.id === dashboardItem.id}
+              <DashboardView {appInfo} onRetry={refreshAppInfo} onNavigate={selectItem} />
+            {:else if ['cpu', 'gpu', 'ram', 'storage', 'network', 'motherboard', 'peripherals'].includes(activeItem.id)}
+              <HardwareView item={activeItem} />
+            {:else if activeItem.id === 'performance'}
+              <PerformanceView />
+            {:else if activeItem.id === 'relationship'}
+              <RelationshipView />
+            {:else if ['storage-overview', 'space-analyzer', 'folder-explorer', 'large-files', 'duplicates', 'cleanup'].includes(activeItem.id)}
+              <StorageView item={activeItem} />
+            {:else if ['driver-scan', 'driver-manager', 'driver-history'].includes(activeItem.id)}
+              <DriversView item={activeItem} />
+            {:else if ['apps', 'network-lab', 'fix-center', 'rescue-center', 'assistant'].includes(activeItem.id)}
+              <MaintenanceView item={activeItem} />
+            {:else if activeItem.id === 'security-center'}
+              <SecurityView onNavigate={selectItem} />
+            {:else if activeItem.id === 'test-lab'}
+              <TestLabView />
+            {:else if activeItem.id === 'reports'}
+              <ReportsView />
+            {:else if activeItem.id === 'plugins'}
+              <PluginsView />
+            {:else if activeItem.id === 'updates'}
+              <UpdatesView />
+            {:else if activeItem.id === 'settings'}
+              <SettingsView {theme} onToggleTheme={toggleTheme} />
+            {:else}
+              <PlaceholderView
+                item={activeItem}
+                onBackToDashboard={() => selectItem(dashboardItem.id)}
+              />
+            {/if}
+          </div>
+        {/key}
       </div>
     </main>
   </div>

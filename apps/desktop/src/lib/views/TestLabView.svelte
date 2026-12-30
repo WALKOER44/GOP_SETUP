@@ -228,7 +228,7 @@
       } catch (err) {
         if (!snapshot) loadError = asMessage(err);
       }
-    }, LIVE_INTERVALS.normal);
+    }, LIVE_INTERVALS.slow);
   });
 
   onDestroy(() => stopAll());

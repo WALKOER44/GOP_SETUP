@@ -3,6 +3,71 @@
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versi mengikuti
 `Cargo.toml` workspace dan `apps/desktop/package.json`.
 
+## [Unreleased] — Smooth & Lightweight Runtime Pass
+
+### Changed / Optimization
+
+- **Sub-tab tanpa remount**: `App.svelte` sekarang memakai key per komponen view (`hardware`,
+  `storage`, `drivers`, `maintenance`), bukan per item. Pindah tab CPU ↔ GPU, Cleanup ↔
+  Duplicates, dsb. tidak lagi meng-unmount/mount ulang view — hasil scan dan data tetap ada,
+  tanpa kedip loading dan tanpa polling ulang. Animasi `gop-page-enter` hanya jalan saat ganti
+  view/section.
+- **Hapus animasi infinite**: indikator `animate-ping` di Topbar dan Dynamic Island diganti dot
+  statis sehingga tidak ada compositing/repaint terus-menerus saat idle. Transisi stroke ring
+  dipersingkat 500ms → 300ms.
+- **Dynamic Island bebas churn saat tertutup**: panel detail hanya memperbarui snapshot saat
+  terbuka (`panelPerf`), pil tertutup cuma memperbarui teks CPU/RAM.
+- **Kadensi & cache lebih hemat**: sampler performa bersama 1.5s → 2s (masih realtime), cache
+  hardware/system 2.5s → 5s dengan stale 60s, driver 8s/120s, security 15s/120s, apps 15s/120s,
+  diagnose/rescue 10s/60s, plugins 15s/120s, update 30s/120s. Polling hardware di Hardware,
+  Relationships, Storage, dan Test Lab diturunkan ke kadensi lambat (6s) — data hardware jarang
+  berubah dan cache stale-while-revalidate tetap menampilkan data instan.
+
+## [Unreleased] — Compact Sidebar, Page Transitions & Dynamic Island
+
+### Added / Changed
+
+- **Sidebar ringkas (9 menu, sebelumnya 28)**: menu dengan fungsi sama digabung jadi satu
+  section dengan sub-tab di atas konten (`TabBar.svelte`): Dashboard, Hardware (CPU, GPU, RAM,
+  Drives, Network, Motherboard, Peripherals, Relationships), Performance, Storage (Overview,
+  Space Analyzer, Folders, Large Files, Duplicates, Cleanup), Drivers (Device Scan, Driver
+  Manager, History), Maintenance (Apps, Network Lab, Fix Center, Rescue Center — Smart
+  Assistant digabung ke Fix Center karena fungsinya sama-sama diagnosis), Test Lab, Security,
+  System (Reports, Plugins, Updates, Settings). Tiap section mengingat sub-tab terakhir yang
+  dipilih; badge angka di sidebar menunjukkan jumlah halaman.
+- **Animasi pindah halaman**: konten dibungkus `{#key activeItem.id}` dengan animasi
+  `gop-page-enter` (fade + geser 8px, 180ms) dan scroll otomatis kembali ke atas. Animasi
+  dimatikan saat `prefers-reduced-motion`.
+- **Dynamic Island** (`DynamicIsland.svelte`): pil mengambang di tengah atas jendela yang
+  menampilkan **CPU % · RAM %** secara realtime; diklik untuk membuka panel detail CPU, Memory,
+  Network, dan Disk (plus suhu CPU & jumlah sensor), `Esc` atau klik di luar menutupnya. Animasi
+  lebar/tinggi memakai transisi CSS ringan dan menghormati reduced-motion.
+- **Satu sampler performa bersama** (`src/lib/livePerf.ts`): Dashboard, Performance Monitor,
+  dan Dynamic Island berbagi satu loop IPC 1.5 detik dengan pause saat window tersembunyi —
+  tidak ada lagi sampling ganda ke collector stateful.
+
+## [Unreleased] — Task Manager Ring Gauges & App Launcher Install
+
+### Added / Changed
+
+- **Dashboard ring gauges ala Windows Task Manager** (`src/lib/components/RingGauge.svelte`):
+  empat grafik lingkaran realtime — **CPU**, **Memory**, **Storage**, dan **Battery** (otomatis
+  jadi **Swap** bila tidak ada baterai). Setiap ring menampilkan persentase di tengah, border
+  SVG 2px, animasi halus 0.5 dtk (nonaktif saat `prefers-reduced-motion`), label + sublabel
+  (clock/temp CPU, used/total memori dan partisi), warna tekanan sage → amber ≥75% → merah ≥90%,
+  dan ARIA label. Kartu ring bisa diklik untuk membuka halaman terkait (CPU, Memory, Storage,
+  Peripherals).
+- **Tile ringkas di bawah ring**: Disk I/O (R/W), Network (↓/↑), dan Thermals & sensors
+  menggantikan grid 6 angka lama tanpa menghilangkan data.
+- **Lebih ringan**: polling `get_hardware_snapshot` di Dashboard diturunkan ke kadensi lambat
+  (6 dtk) karena inventaris hardware jarang berubah dan paling berat; counter performa tetap
+  1.5 dtk. Build release sudah memakai LTO + `opt-level = "s"` + `strip` + `panic = "abort"`.
+- **Bisa dicari di launcher sebagai "GOP"**: script baru `scripts/install-desktop.sh` memasang
+  binary release ke `~/.local/bin/gop`, ikon ke `~/.local/share/icons/hicolor/.../apps/gop.png`,
+  dan entry `~/.local/share/applications/gop.desktop` (keywords gop/pc/hardware/diagnostics,
+  `StartupWMClass=gop-desktop`) lalu me-refresh cache desktop/ikon. Hanya menulis di direktori
+  user, tanpa service/autostart.
+
 ## [Unreleased] — Visual Keyboard & Screen Test UI
 
 ### Added / Changed

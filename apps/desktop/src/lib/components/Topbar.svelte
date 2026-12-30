@@ -40,12 +40,7 @@
       class="border-border bg-accent-soft text-fg shadow-brutal-sm inline-flex items-center gap-1.5 border-2 px-3 py-1.5 font-mono text-[10px] font-semibold tracking-wider uppercase"
       title="Data pada halaman ini diperbarui otomatis secara berkala"
     >
-      <span class="relative flex size-2" aria-hidden="true">
-        <span
-          class="bg-accent absolute inline-flex h-full w-full opacity-60 motion-safe:animate-ping"
-        ></span>
-        <span class="bg-accent border-border relative inline-flex size-2 border"></span>
-      </span>
+      <span class="bg-accent border-border inline-flex size-2 border" aria-hidden="true"></span>
       Realtime
     </span>
     <span

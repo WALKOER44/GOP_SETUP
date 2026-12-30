@@ -137,6 +137,21 @@ Helper membungkus `bun run tauri build --bundles appimage` dan menyembunyikan li
 di bawah `/usr/lib/vmware*` dari `find` milik `linuxdeploy-plugin-gtk.sh` (host dengan VMware
 Workstation/Player membuat plugin gagal pada `libcroco-0.6.so.3`).
 
+### Pasang ke launcher (cari "GOP" di aplikasi)
+
+```bash
+scripts/install-desktop.sh
+# binary:        ~/.local/bin/gop
+# desktop entry: ~/.local/share/applications/gop.desktop
+# ikon:          ~/.local/share/icons/hicolor/{32,128,256,512}x.../apps/gop.png
+```
+
+Setelah terpasang, aplikasi bisa dicari dengan kata kunci **GOP** di launcher (rofi/fuzzel/
+Activities/KDE) atau dijalankan lewat `gop`. Script hanya menulis ke direktori user
+(`~/.local`), tidak membuat service/autostart, dan memvalidasi entry dengan
+`desktop-file-validate`. Build ulang binary release lalu jalankan ulang script ini setiap ada
+update agar launcher memakai versi terbaru.
+
 ### Mode portable
 
 ```bash

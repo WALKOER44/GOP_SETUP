@@ -1,20 +1,18 @@
 <script lang="ts">
   import { X } from '@lucide/svelte';
 
-  import { itemsInGroup, navGroups } from '../nav';
-  import NavItemButton from './NavItemButton.svelte';
+  import { navSections, type NavSection } from '../nav';
+  import SectionButton from './SectionButton.svelte';
 
   interface Props {
-    activeId: string;
+    activeSectionKey: string;
     open: boolean;
     version: string;
-    onSelect: (id: string) => void;
+    onSelect: (section: NavSection) => void;
     onClose: () => void;
   }
 
-  let { activeId, open, version, onSelect, onClose }: Props = $props();
-
-  let sections = $derived(navGroups.map((group) => ({ group, items: itemsInGroup(group) })));
+  let { activeSectionKey, open, version, onSelect, onClose }: Props = $props();
 </script>
 
 {#if open}
@@ -53,22 +51,9 @@
     </button>
   </div>
 
-  <nav class="gop-scroll flex-1 space-y-4 overflow-y-auto px-3 py-4">
-    {#each sections as section (section.group)}
-      <div>
-        <p
-          class="text-fg-muted px-3 pb-1.5 font-mono text-[10px] font-semibold tracking-[0.16em] uppercase"
-        >
-          {section.group}
-        </p>
-        <ul class="space-y-1">
-          {#each section.items as item (item.id)}
-            <li>
-              <NavItemButton {item} active={activeId === item.id} {onSelect} />
-            </li>
-          {/each}
-        </ul>
-      </div>
+  <nav class="gop-scroll flex-1 space-y-1 overflow-y-auto px-3 py-4" aria-label="Sections">
+    {#each navSections as section (section.key)}
+      <SectionButton {section} active={activeSectionKey === section.key} {onSelect} />
     {/each}
   </nav>
 

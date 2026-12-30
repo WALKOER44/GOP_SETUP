@@ -106,9 +106,9 @@ export const fetchAppInfo = () =>
 export const fetchRuntimePaths = () =>
   cached('runtime_paths', 5000, () => call<RuntimePaths>('get_runtime_paths'), 30000);
 export const fetchSystemInfo = () =>
-  cached('system_info', 2500, () => call<SystemInfo>('get_system_info'), 30000);
+  cached('system_info', 5000, () => call<SystemInfo>('get_system_info'), 60000);
 export const fetchHardwareSnapshot = () =>
-  cached('hardware_snapshot', 2500, () => call<HardwareSnapshot>('get_hardware_snapshot'), 30000);
+  cached('hardware_snapshot', 5000, () => call<HardwareSnapshot>('get_hardware_snapshot'), 60000);
 export const fetchPerformanceSnapshot = () => call<PerformanceSnapshot>('get_performance_snapshot');
 
 export const scanStorage = (root: string, min_large_file_bytes: number) =>
@@ -121,25 +121,25 @@ export const deleteCleanupCandidates = (paths: string[], confirm: boolean) =>
   call<CleanupResult>('delete_cleanup_candidates', { paths, confirm });
 
 export const scanDrivers = () =>
-  cached('driver_scan', 4000, () => call<DriverScan>('scan_drivers'), 30000);
+  cached('driver_scan', 8000, () => call<DriverScan>('scan_drivers'), 120000);
 
 export const runSecurityAudit = () =>
-  cached('security_audit', 8000, () => call<SecurityAudit>('run_security_audit'), 30000);
+  cached('security_audit', 15000, () => call<SecurityAudit>('run_security_audit'), 120000);
 export const analyzeFile = (path: string) => call<FileAnalysis>('analyze_file', { path });
 export const generateReport = (format: 'json' | 'html', redact: boolean) =>
   call<ReportResult>('generate_report', { format, redact });
 
-export const listApps = () => cached('list_apps', 8000, () => call<AppList>('list_apps'), 30000);
+export const listApps = () => cached('list_apps', 15000, () => call<AppList>('list_apps'), 120000);
 export const pingHost = (host: string, count: number) =>
   call<NetToolResult>('ping_host', { host, count });
 export const traceHost = (host: string, max_hops: number) =>
   call<NetToolResult>('trace_host', { host, max_hops });
 export const resolveHost = (host: string) => call<NetToolResult>('resolve_host', { host });
 export const diagnose = () =>
-  cached('diagnose', 4000, () => call<DiagnosisReport>('diagnose'), 20000);
+  cached('diagnose', 10000, () => call<DiagnosisReport>('diagnose'), 60000);
 export const fetchRescueStatus = () =>
-  cached('rescue_status', 4000, () => call<RescueStatus>('rescue_status'), 20000);
+  cached('rescue_status', 10000, () => call<RescueStatus>('rescue_status'), 60000);
 export const listPlugins = () =>
-  cached('list_plugins', 4000, () => call<PluginList>('list_plugins'), 30000);
+  cached('list_plugins', 15000, () => call<PluginList>('list_plugins'), 120000);
 export const fetchUpdateStatus = () =>
-  cached('update_status', 9000, () => call<UpdateStatus>('get_update_status'), 30000);
+  cached('update_status', 30000, () => call<UpdateStatus>('get_update_status'), 120000);

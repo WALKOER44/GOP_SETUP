@@ -22,7 +22,7 @@
     }
   }
 
-  onMount(() => startPolling(load, LIVE_INTERVALS.normal));
+  onMount(() => startPolling(load, LIVE_INTERVALS.slow));
 
   let memoryPercent = $derived(
     snapshot && snapshot.memory.total_bytes > 0

@@ -46,7 +46,7 @@
     }
   }
 
-  onMount(() => startPolling(() => load(snapshot !== null), LIVE_INTERVALS.normal));
+  onMount(() => startPolling(() => load(snapshot !== null), LIVE_INTERVALS.slow));
 
   let section = $derived(item.id);
 </script>

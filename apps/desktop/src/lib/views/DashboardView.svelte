@@ -11,16 +11,12 @@
   } from '@lucide/svelte';
 
   import type { AppInfoState } from '../appInfo';
-  import {
-    asMessage,
-    fetchHardwareSnapshot,
-    fetchPerformanceSnapshot,
-    fetchSystemInfo,
-    isTauriRuntime,
-  } from '../api';
+  import { asMessage, fetchHardwareSnapshot, fetchSystemInfo, isTauriRuntime } from '../api';
+  import RingGauge from '../components/RingGauge.svelte';
   import StatusBadge from '../components/StatusBadge.svelte';
+  import { subscribePerformance } from '../livePerf';
   import { LIVE_INTERVALS, startPolling } from '../poll';
-  import { formatBytes, formatMhz, formatPercent, formatRate, formatUptime } from '../format';
+  import { formatBytes, formatMhz, formatRate, formatUptime } from '../format';
   import type { HardwareSnapshot, PerformanceSnapshot, SystemInfo } from '../types';
 
   interface Props {
@@ -59,20 +55,16 @@
     }
   }
 
-  async function pollPerformance(): Promise<void> {
-    if (!isTauriRuntime()) return;
-    try {
-      perf = await fetchPerformanceSnapshot();
-    } catch {
-      // The bridge state is already surfaced by the static load error.
-    }
-  }
-
   onMount(() => {
     void loadStatic();
     if (!isTauriRuntime()) return;
-    const stopPerf = startPolling(() => pollPerformance(), LIVE_INTERVALS.fast);
-    const stopStatic = startPolling(() => loadStatic(true), LIVE_INTERVALS.normal, {
+    // Shared 1.5s sampler also feeds the Dynamic Island, so IPC is not doubled.
+    const stopPerf = subscribePerformance((snapshot) => {
+      if (snapshot) perf = snapshot;
+    });
+    // Hardware inventory changes rarely and is the heaviest collector, so it
+    // refreshes on the slow cadence while live counters stay at 1.5s.
+    const stopStatic = startPolling(() => loadStatic(true), LIVE_INTERVALS.slow, {
       immediate: false,
     });
     return () => {
@@ -90,6 +82,44 @@
   let fastestDrive = $derived(
     hardware?.storage.reduce((sum, drive) => sum + drive.size_bytes, 0) ?? 0,
   );
+
+  /** Aggregate used/total bytes across mounted partitions that report usage. */
+  let storageUsage = $derived.by(() => {
+    if (!hardware) return null;
+    let used = 0;
+    let total = 0;
+    for (const drive of hardware.storage) {
+      for (const partition of drive.partitions) {
+        if (partition.size_bytes && partition.used_bytes !== null) {
+          used += partition.used_bytes;
+          total += partition.size_bytes;
+        }
+      }
+    }
+    if (total <= 0) return null;
+    return { used, total, percent: (used / total) * 100 };
+  });
+
+  let batteryPercent = $derived(
+    hardware?.battery.present && hardware.battery.capacity_percent !== null
+      ? hardware.battery.capacity_percent
+      : null,
+  );
+
+  let swapPercent = $derived.by(() => {
+    const total = perf?.memory.swap_total_bytes ?? 0;
+    if (total <= 0) return null;
+    return ((perf?.memory.swap_used_bytes ?? 0) / total) * 100;
+  });
+
+  type GaugeTone = 'accent' | 'info' | 'warn' | 'danger';
+
+  function pressureTone(percent: number | null): GaugeTone {
+    if (percent === null) return 'accent';
+    if (percent >= 90) return 'danger';
+    if (percent >= 75) return 'warn';
+    return 'accent';
+  }
 </script>
 
 <div class="space-y-5">
@@ -218,57 +248,119 @@
       </div>
 
       {#if perf}
-        <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <div class="gop-card-tight">
-            <p class="gop-label">CPU load</p>
-            <p class="text-fg mt-1 text-xl font-semibold">
-              {formatPercent(perf.cpu.usage_percent)}
-            </p>
-            <p class="text-fg-muted mt-1 truncate text-xs">
-              {perf.cpu.current_mhz !== null
-                ? `${formatMhz(perf.cpu.current_mhz)}${perf.cpu.max_mhz ? ` / ${formatMhz(perf.cpu.max_mhz)}` : ''}`
+        <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <button
+            type="button"
+            class="gop-card-tight hover:bg-surface-muted flex flex-col items-center justify-center py-3 transition-colors"
+            onclick={() => onNavigate('cpu')}
+            aria-label="Open CPU explorer"
+          >
+            <RingGauge
+              value={perf.cpu.usage_percent}
+              label="CPU"
+              sublabel={perf.cpu.current_mhz !== null
+                ? `${formatMhz(perf.cpu.current_mhz)}${
+                    perf.cpu.temperature_c !== null
+                      ? ` · ${perf.cpu.temperature_c.toFixed(0)}°C`
+                      : ''
+                  }`
                 : 'Clock unavailable'}
-            </p>
-          </div>
-          <div class="gop-card-tight">
-            <p class="gop-label">Memory</p>
-            <p class="text-fg mt-1 text-xl font-semibold">
-              {formatPercent(perf.memory.usage_percent)}
-            </p>
-            <p class="text-fg-muted mt-1 text-xs">
-              {formatBytes(perf.memory.used_bytes)} / {formatBytes(perf.memory.total_bytes)}
-            </p>
-          </div>
-          <div class="gop-card-tight">
-            <p class="gop-label">CPU temperature</p>
-            <p class="text-fg mt-1 text-xl font-semibold">
-              {perf.cpu.temperature_c !== null
-                ? `${perf.cpu.temperature_c.toFixed(1)} °C`
-                : 'Unavailable'}
-            </p>
-            <p class="text-fg-muted mt-1 text-xs">hwmon sensor</p>
-          </div>
+              tone={pressureTone(perf.cpu.usage_percent)}
+            />
+          </button>
+          <button
+            type="button"
+            class="gop-card-tight hover:bg-surface-muted flex flex-col items-center justify-center py-3 transition-colors"
+            onclick={() => onNavigate('ram')}
+            aria-label="Open memory explorer"
+          >
+            <RingGauge
+              value={perf.memory.usage_percent}
+              label="Memory"
+              sublabel={`${formatBytes(perf.memory.used_bytes)} / ${formatBytes(
+                perf.memory.total_bytes,
+              )}`}
+              tone={pressureTone(perf.memory.usage_percent)}
+            />
+          </button>
+          <button
+            type="button"
+            class="gop-card-tight hover:bg-surface-muted flex flex-col items-center justify-center py-3 transition-colors"
+            onclick={() => onNavigate('storage')}
+            aria-label="Open storage explorer"
+          >
+            <RingGauge
+              value={storageUsage?.percent ?? null}
+              label="Storage"
+              sublabel={storageUsage
+                ? `${formatBytes(storageUsage.used)} / ${formatBytes(storageUsage.total)}`
+                : 'No partition usage'}
+              tone={pressureTone(storageUsage?.percent ?? null)}
+            />
+          </button>
+          {#if batteryPercent !== null}
+            <button
+              type="button"
+              class="gop-card-tight hover:bg-surface-muted flex flex-col items-center justify-center py-3 transition-colors"
+              onclick={() => onNavigate('peripherals')}
+              aria-label="Open peripherals and battery"
+            >
+              <RingGauge
+                value={batteryPercent}
+                label="Battery"
+                sublabel={hardware?.battery.state ?? 'charge'}
+                tone={batteryPercent <= 15 ? 'danger' : batteryPercent <= 30 ? 'warn' : 'accent'}
+              />
+            </button>
+          {:else}
+            <button
+              type="button"
+              class="gop-card-tight hover:bg-surface-muted flex flex-col items-center justify-center py-3 transition-colors"
+              onclick={() => onNavigate('ram')}
+              aria-label="Open memory and swap details"
+            >
+              <RingGauge
+                value={swapPercent}
+                label="Swap"
+                sublabel={perf.memory.swap_total_bytes > 0
+                  ? `${formatBytes(perf.memory.swap_used_bytes)} / ${formatBytes(
+                      perf.memory.swap_total_bytes,
+                    )}`
+                  : 'Not configured'}
+                tone={pressureTone(swapPercent)}
+              />
+            </button>
+          {/if}
+        </div>
+
+        <div class="mt-3 grid gap-2 sm:grid-cols-3">
           <div class="gop-card-tight">
             <p class="gop-label">Disk I/O</p>
             <p class="text-fg mt-1 text-sm font-semibold">
               R {formatRate(perf.disk_io.read_bytes_per_sec)}
             </p>
-            <p class="text-fg-muted text-xs">W {formatRate(perf.disk_io.write_bytes_per_sec)}</p>
+            <p class="text-fg-muted text-xs">
+              W {formatRate(perf.disk_io.write_bytes_per_sec)}
+            </p>
           </div>
           <div class="gop-card-tight">
             <p class="gop-label">Network</p>
             <p class="text-fg mt-1 text-sm font-semibold">
               ↓ {formatRate(perf.network.rx_bytes_per_sec)}
             </p>
-            <p class="text-fg-muted text-xs">↑ {formatRate(perf.network.tx_bytes_per_sec)}</p>
+            <p class="text-fg-muted text-xs">
+              ↑ {formatRate(perf.network.tx_bytes_per_sec)}
+            </p>
           </div>
           <div class="gop-card-tight">
-            <p class="gop-label">Sensors</p>
-            <p class="text-fg mt-1 text-xl font-semibold">
-              {perf.sensors.temperatures.length + perf.sensors.fans.length}
+            <p class="gop-label">Thermals &amp; sensors</p>
+            <p class="text-fg mt-1 text-sm font-semibold">
+              {perf.cpu.temperature_c !== null
+                ? `${perf.cpu.temperature_c.toFixed(1)} °C CPU`
+                : 'CPU temp unavailable'}
             </p>
-            <p class="text-fg-muted mt-1 text-xs">
-              {perf.sensors.status === 'ok' ? 'readings' : 'no readings'}
+            <p class="text-fg-muted text-xs">
+              {perf.sensors.temperatures.length + perf.sensors.fans.length} sensor reading(s)
             </p>
           </div>
         </div>

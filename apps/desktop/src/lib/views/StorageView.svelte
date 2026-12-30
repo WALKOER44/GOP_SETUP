@@ -72,7 +72,7 @@
       } catch (err) {
         if (!hardware) hardwareError = asMessage(err);
       }
-    }, LIVE_INTERVALS.normal);
+    }, LIVE_INTERVALS.slow);
 
     const stopCleanup = startPolling(
       async () => {

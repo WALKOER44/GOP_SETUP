@@ -36,6 +36,8 @@ export type NavIcon =
 export interface NavItem {
   id: string;
   label: string;
+  /** Compact label used in section tab bars; falls back to `label`. */
+  tabLabel?: string;
   group: NavGroup;
   icon: NavIcon;
   /** Roadmap phase from GOP PRD v1.6 where this screen becomes functional. */
@@ -68,6 +70,7 @@ export const navItems: readonly NavItem[] = [
   {
     id: 'cpu',
     label: 'CPU Explorer',
+    tabLabel: 'CPU',
     group: 'Hardware',
     icon: 'cpu',
     phase: 'Phase 3–4',
@@ -77,6 +80,7 @@ export const navItems: readonly NavItem[] = [
   {
     id: 'gpu',
     label: 'GPU Explorer',
+    tabLabel: 'GPU',
     group: 'Hardware',
     icon: 'gpu',
     phase: 'Phase 3–4',
@@ -86,6 +90,7 @@ export const navItems: readonly NavItem[] = [
   {
     id: 'ram',
     label: 'RAM Explorer',
+    tabLabel: 'RAM',
     group: 'Hardware',
     icon: 'ram',
     phase: 'Phase 3–4',
@@ -95,6 +100,7 @@ export const navItems: readonly NavItem[] = [
   {
     id: 'storage',
     label: 'Storage Explorer',
+    tabLabel: 'Drives',
     group: 'Hardware',
     icon: 'storage',
     phase: 'Phase 3–4',
@@ -104,6 +110,7 @@ export const navItems: readonly NavItem[] = [
   {
     id: 'network',
     label: 'Network Explorer',
+    tabLabel: 'Network',
     group: 'Hardware',
     icon: 'network',
     phase: 'Phase 3–4',
@@ -113,6 +120,7 @@ export const navItems: readonly NavItem[] = [
   {
     id: 'motherboard',
     label: 'Motherboard',
+    tabLabel: 'Motherboard',
     group: 'Hardware',
     icon: 'motherboard',
     phase: 'Phase 3–4',
@@ -122,6 +130,7 @@ export const navItems: readonly NavItem[] = [
   {
     id: 'peripherals',
     label: 'Peripherals',
+    tabLabel: 'Peripherals',
     group: 'Hardware',
     icon: 'peripherals',
     phase: 'Phase 3–4',
@@ -140,6 +149,7 @@ export const navItems: readonly NavItem[] = [
   {
     id: 'relationship',
     label: 'Relationship View',
+    tabLabel: 'Relationships',
     group: 'Hardware',
     icon: 'relationship',
     phase: 'Phase 4',
@@ -158,6 +168,7 @@ export const navItems: readonly NavItem[] = [
   {
     id: 'storage-overview',
     label: 'Storage Overview',
+    tabLabel: 'Overview',
     group: 'Storage',
     icon: 'storage-overview',
     phase: 'Phase 6',
@@ -167,6 +178,7 @@ export const navItems: readonly NavItem[] = [
   {
     id: 'space-analyzer',
     label: 'Space Analyzer',
+    tabLabel: 'Space Analyzer',
     group: 'Storage',
     icon: 'space-analyzer',
     phase: 'Phase 6',
@@ -175,6 +187,7 @@ export const navItems: readonly NavItem[] = [
   {
     id: 'folder-explorer',
     label: 'Folder Explorer',
+    tabLabel: 'Folders',
     group: 'Storage',
     icon: 'folder-explorer',
     phase: 'Phase 6',
@@ -184,6 +197,7 @@ export const navItems: readonly NavItem[] = [
   {
     id: 'large-files',
     label: 'Large File Finder',
+    tabLabel: 'Large Files',
     group: 'Storage',
     icon: 'large-files',
     phase: 'Phase 6',
@@ -193,6 +207,7 @@ export const navItems: readonly NavItem[] = [
   {
     id: 'duplicates',
     label: 'Duplicate Finder',
+    tabLabel: 'Duplicates',
     group: 'Storage',
     icon: 'duplicates',
     phase: 'Phase 7',
@@ -202,6 +217,7 @@ export const navItems: readonly NavItem[] = [
   {
     id: 'cleanup',
     label: 'Cleanup Wizard',
+    tabLabel: 'Cleanup',
     group: 'Storage',
     icon: 'cleanup',
     phase: 'Phase 7',
@@ -211,6 +227,7 @@ export const navItems: readonly NavItem[] = [
   {
     id: 'driver-scan',
     label: 'Driver Scan',
+    tabLabel: 'Device Scan',
     group: 'Drivers',
     icon: 'driver-scan',
     phase: 'Phase 9',
@@ -220,6 +237,7 @@ export const navItems: readonly NavItem[] = [
   {
     id: 'driver-manager',
     label: 'Driver Manager',
+    tabLabel: 'Driver Manager',
     group: 'Drivers',
     icon: 'driver-manager',
     phase: 'Phase 9–11',
@@ -229,6 +247,7 @@ export const navItems: readonly NavItem[] = [
   {
     id: 'driver-history',
     label: 'Driver History',
+    tabLabel: 'History',
     group: 'Drivers',
     icon: 'driver-history',
     phase: 'Phase 11',
@@ -238,6 +257,7 @@ export const navItems: readonly NavItem[] = [
   {
     id: 'apps',
     label: 'App Manager',
+    tabLabel: 'Apps',
     group: 'Maintenance',
     icon: 'apps',
     phase: 'Phase 12',
@@ -247,6 +267,7 @@ export const navItems: readonly NavItem[] = [
   {
     id: 'network-lab',
     label: 'Network Lab',
+    tabLabel: 'Network Lab',
     group: 'Maintenance',
     icon: 'network-lab',
     phase: 'Phase 12',
@@ -256,6 +277,7 @@ export const navItems: readonly NavItem[] = [
   {
     id: 'fix-center',
     label: 'Fix Center',
+    tabLabel: 'Fix Center',
     group: 'Maintenance',
     icon: 'fix-center',
     phase: 'Phase 12',
@@ -265,6 +287,7 @@ export const navItems: readonly NavItem[] = [
   {
     id: 'rescue-center',
     label: 'Rescue Center',
+    tabLabel: 'Rescue Center',
     group: 'Maintenance',
     icon: 'rescue-center',
     phase: 'Phase 12',
@@ -292,6 +315,7 @@ export const navItems: readonly NavItem[] = [
   {
     id: 'plugins',
     label: 'Plugin Manager',
+    tabLabel: 'Plugins',
     group: 'Tools',
     icon: 'plugins',
     phase: 'Phase 14',
@@ -301,6 +325,7 @@ export const navItems: readonly NavItem[] = [
   {
     id: 'reports',
     label: 'Reports',
+    tabLabel: 'Reports',
     group: 'System',
     icon: 'reports',
     phase: 'Phase 13',
@@ -310,6 +335,7 @@ export const navItems: readonly NavItem[] = [
   {
     id: 'updates',
     label: 'Updates',
+    tabLabel: 'Updates',
     group: 'System',
     icon: 'updates',
     phase: 'Phase 14',
@@ -319,12 +345,88 @@ export const navItems: readonly NavItem[] = [
   {
     id: 'settings',
     label: 'Settings',
+    tabLabel: 'Settings',
     group: 'System',
     icon: 'settings',
     phase: 'Phase 14',
     summary: 'Application preferences, cache limits, privacy defaults, and portable-mode options.',
   },
 ];
+
+/** Top-level sidebar entries; same-function pages are grouped as sub-tabs. */
+export interface NavSection {
+  /** Stable key for sidebar active state and remembering the last sub-tab. */
+  key: string;
+  label: string;
+  icon: NavIcon;
+  /** Nav item ids rendered as sub-tabs; the first is the section's default page. */
+  itemIds: readonly string[];
+}
+
+export const navSections: readonly NavSection[] = [
+  { key: 'dashboard', label: 'Dashboard', icon: 'dashboard', itemIds: ['dashboard'] },
+  {
+    key: 'hardware',
+    label: 'Hardware',
+    icon: 'cpu',
+    itemIds: [
+      'cpu',
+      'gpu',
+      'ram',
+      'storage',
+      'network',
+      'motherboard',
+      'peripherals',
+      'relationship',
+    ],
+  },
+  { key: 'performance', label: 'Performance', icon: 'performance', itemIds: ['performance'] },
+  {
+    key: 'storage',
+    label: 'Storage',
+    icon: 'storage-overview',
+    itemIds: [
+      'storage-overview',
+      'space-analyzer',
+      'folder-explorer',
+      'large-files',
+      'duplicates',
+      'cleanup',
+    ],
+  },
+  {
+    key: 'drivers',
+    label: 'Drivers',
+    icon: 'driver-scan',
+    itemIds: ['driver-scan', 'driver-manager', 'driver-history'],
+  },
+  {
+    key: 'maintenance',
+    label: 'Maintenance',
+    icon: 'fix-center',
+    itemIds: ['apps', 'network-lab', 'fix-center', 'rescue-center'],
+  },
+  { key: 'test-lab', label: 'Test Lab', icon: 'test-lab', itemIds: ['test-lab'] },
+  { key: 'security', label: 'Security', icon: 'security-center', itemIds: ['security-center'] },
+  {
+    key: 'system',
+    label: 'System',
+    icon: 'settings',
+    itemIds: ['reports', 'plugins', 'updates', 'settings'],
+  },
+];
+
+/** Returns the sidebar section that owns the given nav item id. */
+export function sectionForItem(id: string): NavSection {
+  return navSections.find((section) => section.itemIds.includes(id)) ?? navSections[0];
+}
+
+/** Resolves a section's item ids to their full NavItem definitions in order. */
+export function sectionItems(section: NavSection): NavItem[] {
+  return section.itemIds
+    .map((id) => navItems.find((item) => item.id === id))
+    .filter((item): item is NavItem => item !== undefined);
+}
 
 export function findNavItem(id: string): NavItem {
   return navItems.find((item) => item.id === id) ?? dashboardItem;

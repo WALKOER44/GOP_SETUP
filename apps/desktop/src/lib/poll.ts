@@ -7,7 +7,7 @@ export interface PollingOptions {
 
 /** Refresh cadences used across GOP views (milliseconds). */
 export const LIVE_INTERVALS = {
-  fast: 1500,
+  fast: 2000,
   normal: 3000,
   slow: 6000,
   relaxed: 10000,
