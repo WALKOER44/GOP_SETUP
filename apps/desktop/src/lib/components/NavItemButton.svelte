@@ -15,9 +15,9 @@
 
 <button
   type="button"
-  class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] transition-colors {active
-    ? 'bg-accent-soft text-accent font-semibold'
-    : 'text-fg-muted hover:bg-surface-muted hover:text-fg'}"
+  class="flex w-full items-center gap-2.5 border-2 px-3 py-2 text-left text-[13px] transition-all {active
+    ? 'border-border bg-accent-soft text-fg shadow-brutal-sm font-semibold'
+    : 'text-fg-muted hover:bg-surface-muted hover:text-fg border-transparent'}"
   aria-current={active ? 'page' : undefined}
   onclick={() => onSelect(item.id)}
 >

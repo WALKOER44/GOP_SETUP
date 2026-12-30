@@ -48,16 +48,67 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
   }
 }
 
+interface CacheEntry<T> {
+  value: T;
+  at: number;
+}
+
+const cache = new Map<string, CacheEntry<unknown>>();
+const inflight = new Map<string, Promise<unknown>>();
+
+/**
+ * Caches read-only IPC results so switching tabs renders immediately from the
+ * last snapshot while a background refresh updates it (stale-while-revalidate).
+ * In-flight calls are deduplicated so remounting views never stack IPC work.
+ */
+function cached<T>(
+  key: string,
+  freshMs: number,
+  loader: () => Promise<T>,
+  staleMs = freshMs * 10,
+): Promise<T> {
+  const hit = cache.get(key) as CacheEntry<T> | undefined;
+  const age = hit ? Date.now() - hit.at : Number.POSITIVE_INFINITY;
+  if (hit && age <= freshMs) return Promise.resolve(hit.value);
+
+  const pending = inflight.get(key) as Promise<T> | undefined;
+  if (pending) return hit && age <= staleMs ? Promise.resolve(hit.value) : pending;
+
+  const promise = loader().then((value) => {
+    cache.set(key, { value, at: Date.now() });
+    return value;
+  });
+  inflight.set(key, promise);
+  void promise.then(
+    () => {
+      if (inflight.get(key) === promise) inflight.delete(key);
+    },
+    () => {
+      if (inflight.get(key) === promise) inflight.delete(key);
+    },
+  );
+
+  if (hit && age <= staleMs) {
+    void promise.catch(() => undefined);
+    return Promise.resolve(hit.value);
+  }
+  return promise;
+}
+
 function asMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
 export { asMessage };
 
-export const fetchAppInfo = () => call<AppInfo>('get_app_info');
-export const fetchRuntimePaths = () => call<RuntimePaths>('get_runtime_paths');
-export const fetchSystemInfo = () => call<SystemInfo>('get_system_info');
-export const fetchHardwareSnapshot = () => call<HardwareSnapshot>('get_hardware_snapshot');
+export const fetchAppInfo = () =>
+  cached('app_info', 5000, () => call<AppInfo>('get_app_info'), 30000);
+export const fetchRuntimePaths = () =>
+  cached('runtime_paths', 5000, () => call<RuntimePaths>('get_runtime_paths'), 30000);
+export const fetchSystemInfo = () =>
+  cached('system_info', 2500, () => call<SystemInfo>('get_system_info'), 30000);
+export const fetchHardwareSnapshot = () =>
+  cached('hardware_snapshot', 2500, () => call<HardwareSnapshot>('get_hardware_snapshot'), 30000);
 export const fetchPerformanceSnapshot = () => call<PerformanceSnapshot>('get_performance_snapshot');
 
 export const scanStorage = (root: string, min_large_file_bytes: number) =>
@@ -69,20 +120,26 @@ export const scanCleanup = () => call<CleanupScan>('scan_cleanup');
 export const deleteCleanupCandidates = (paths: string[], confirm: boolean) =>
   call<CleanupResult>('delete_cleanup_candidates', { paths, confirm });
 
-export const scanDrivers = () => call<DriverScan>('scan_drivers');
+export const scanDrivers = () =>
+  cached('driver_scan', 4000, () => call<DriverScan>('scan_drivers'), 30000);
 
-export const runSecurityAudit = () => call<SecurityAudit>('run_security_audit');
+export const runSecurityAudit = () =>
+  cached('security_audit', 8000, () => call<SecurityAudit>('run_security_audit'), 30000);
 export const analyzeFile = (path: string) => call<FileAnalysis>('analyze_file', { path });
 export const generateReport = (format: 'json' | 'html', redact: boolean) =>
   call<ReportResult>('generate_report', { format, redact });
 
-export const listApps = () => call<AppList>('list_apps');
+export const listApps = () => cached('list_apps', 8000, () => call<AppList>('list_apps'), 30000);
 export const pingHost = (host: string, count: number) =>
   call<NetToolResult>('ping_host', { host, count });
 export const traceHost = (host: string, max_hops: number) =>
   call<NetToolResult>('trace_host', { host, max_hops });
 export const resolveHost = (host: string) => call<NetToolResult>('resolve_host', { host });
-export const diagnose = () => call<DiagnosisReport>('diagnose');
-export const fetchRescueStatus = () => call<RescueStatus>('rescue_status');
-export const listPlugins = () => call<PluginList>('list_plugins');
-export const fetchUpdateStatus = () => call<UpdateStatus>('get_update_status');
+export const diagnose = () =>
+  cached('diagnose', 4000, () => call<DiagnosisReport>('diagnose'), 20000);
+export const fetchRescueStatus = () =>
+  cached('rescue_status', 4000, () => call<RescueStatus>('rescue_status'), 20000);
+export const listPlugins = () =>
+  cached('list_plugins', 4000, () => call<PluginList>('list_plugins'), 30000);
+export const fetchUpdateStatus = () =>
+  cached('update_status', 9000, () => call<UpdateStatus>('get_update_status'), 30000);

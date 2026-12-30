@@ -148,7 +148,7 @@ export const navItems: readonly NavItem[] = [
   },
   {
     id: 'test-lab',
-    label: 'Test Lab',
+    label: 'Hardware Test Lab',
     group: 'Hardware',
     icon: 'test-lab',
     phase: 'Phase 8',

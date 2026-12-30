@@ -3,6 +3,38 @@
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versi mengikuti
 `Cargo.toml` workspace dan `apps/desktop/package.json`.
 
+## [Unreleased] — Instant Tab Switching & Background IPC
+
+### Fixed
+
+- **Pindah tab terasa berat**: seluruh command Tauri yang menyentuh disk/sysfs/proses
+  (`get_hardware_snapshot`, `get_performance_snapshot`, `scan_storage`, `find_duplicates`,
+  `scan_cleanup`, `delete_cleanup_candidates`, `scan_drivers`, `run_security_audit`,
+  `analyze_file`, `generate_report`, `list_apps`, `ping_host`, `trace_host`, `resolve_host`,
+  `diagnose`, `rescue_status`, `list_plugins`) sekarang async dan dijalankan via
+  `tauri::async_runtime::spawn_blocking`, jadi tidak lagi memblokir main thread/webview.
+  `PerformanceState` memakai `Arc<Mutex<...>>` agar sampling tetap serial antar request.
+- **Cache stale-while-revalidate + dedupe in-flight** di `src/lib/api.ts`: data read-only
+  (hardware, system, drivers, audit, apps, plugins, updates, settings) langsung ditampilkan dari
+  snapshot terakhir saat pindah tab lalu diperbarui di background; request yang sama tidak
+  ditumpuk saat view di-mount ulang.
+
+## [Unreleased] — Muted Neo-Brutalist UI & Hardware Test Lab Shortcut
+
+### Changed
+
+- **Redesign UI neo-brutalist tenang (muted)**: palet kertas `#eeece5` + ink `#26241f` dengan
+  aksen hijau sage `#355844` di light mode, charcoal hangat `#161512` + sage terang `#9cbfa6` di
+  dark mode. Sudut tegas 2px, border 2px, hard shadow `2-3px` tanpa warna cetar/neon, font
+  **Fira Sans** + monospace **JetBrainsMono** untuk label/data. Kartu, tombol (efek tekan),
+  input, tabel, KV grid, badge, sidebar, topbar, scrollbar, dan hero Dashboard di-restyle
+  seragam.
+- **Hardware Test Lab lebih mudah ditemukan**: label navigasi menjadi **Hardware Test Lab**,
+  heading/intro menyebut keyboard, layar, dan suara, plus tombol pintas
+  "Test keyboard, display & audio" di Quick actions Dashboard. Isi tes tetap: keyboard capture,
+  display patterns, audio tone, microphone meter, webcam preview, USB/Bluetooth.
+- Tombol hapus cleanup memakai `.gop-btn-danger` dengan kontras aman di light dan dark mode.
+
 ## [Unreleased] — Realtime Auto-Refresh
 
 ### Added

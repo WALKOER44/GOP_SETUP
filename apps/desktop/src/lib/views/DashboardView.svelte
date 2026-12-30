@@ -93,24 +93,20 @@
 </script>
 
 <div class="space-y-5">
-  <section class="gop-grid-bg border-border bg-surface relative overflow-hidden rounded-2xl border">
-    <div
-      class="bg-accent/10 pointer-events-none absolute -top-28 -right-20 size-80 rounded-full blur-3xl"
-      aria-hidden="true"
-    ></div>
-    <div class="relative p-6 sm:p-8">
+  <section class="gop-card gop-grid-bg relative overflow-hidden">
+    <div class="relative p-1 sm:p-2">
       <div class="flex flex-wrap items-center gap-2">
         <span
-          class="border-accent/25 bg-accent-soft text-accent inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold"
+          class="border-border bg-accent-soft text-fg inline-flex items-center gap-2 border-2 px-3 py-1 font-mono text-[10px] font-semibold tracking-wide uppercase"
         >
-          <span class="bg-accent size-1.5 rounded-full" aria-hidden="true"></span>
+          <span class="bg-accent border-border size-2 border" aria-hidden="true"></span>
           Live OS detection
         </span>
         {#if system}
           <StatusBadge status={system.status} />
         {/if}
       </div>
-      <h2 class="text-fg mt-4 max-w-2xl text-2xl font-semibold tracking-tight sm:text-3xl">
+      <h2 class="text-fg mt-4 max-w-2xl text-2xl font-bold tracking-tight sm:text-3xl">
         {system ? system.os_pretty_name : 'One app. Complete PC intelligence.'}
       </h2>
       <p class="text-fg-muted mt-3 max-w-2xl text-sm leading-relaxed">
@@ -145,7 +141,7 @@
   <section class="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="Hardware summary">
     <button
       type="button"
-      class="border-border bg-surface hover:border-accent/40 rounded-2xl border p-4 text-left transition-colors"
+      class="border-border bg-surface hover:bg-surface-muted shadow-brutal-sm border-2 p-4 text-left transition-colors"
       onclick={() => onNavigate('cpu')}
     >
       <p class="gop-label">Processor</p>
@@ -162,7 +158,7 @@
     </button>
     <button
       type="button"
-      class="border-border bg-surface hover:border-accent/40 rounded-2xl border p-4 text-left transition-colors"
+      class="border-border bg-surface hover:bg-surface-muted shadow-brutal-sm border-2 p-4 text-left transition-colors"
       onclick={() => onNavigate('ram')}
     >
       <p class="gop-label">Memory</p>
@@ -175,7 +171,7 @@
     </button>
     <button
       type="button"
-      class="border-border bg-surface hover:border-accent/40 rounded-2xl border p-4 text-left transition-colors"
+      class="border-border bg-surface hover:bg-surface-muted shadow-brutal-sm border-2 p-4 text-left transition-colors"
       onclick={() => onNavigate('storage')}
     >
       <p class="gop-label">Storage</p>
@@ -188,7 +184,7 @@
     </button>
     <button
       type="button"
-      class="border-border bg-surface hover:border-accent/40 rounded-2xl border p-4 text-left transition-colors"
+      class="border-border bg-surface hover:bg-surface-muted shadow-brutal-sm border-2 p-4 text-left transition-colors"
       onclick={() => onNavigate('network')}
     >
       <p class="gop-label">Network</p>
@@ -212,7 +208,7 @@
           </span>
           <div>
             <h2 class="gop-section-title">Live performance</h2>
-            <p class="text-fg-muted text-xs">Polls the same stateful collector every 2 seconds</p>
+            <p class="text-fg-muted text-xs">Polls the same stateful collector every 1.5 seconds</p>
           </div>
         </div>
         <button type="button" class="gop-btn text-xs" onclick={() => onNavigate('performance')}>
@@ -314,6 +310,9 @@
       <section class="gop-card">
         <h2 class="gop-section-title">Quick actions</h2>
         <div class="mt-3 flex flex-wrap gap-2">
+          <button type="button" class="gop-btn text-xs" onclick={() => onNavigate('test-lab')}>
+            Test keyboard, display &amp; audio
+          </button>
           <button
             type="button"
             class="gop-btn text-xs"

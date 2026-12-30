@@ -10,9 +10,9 @@
   let { icon: Icon, title, copy }: Props = $props();
 </script>
 
-<div class="border-border bg-surface flex items-start gap-3 rounded-2xl border p-4">
+<div class="gop-card-tight flex items-start gap-3">
   <span
-    class="bg-accent-soft text-accent flex size-8 shrink-0 items-center justify-center rounded-lg"
+    class="border-border bg-accent-soft text-accent flex size-8 shrink-0 items-center justify-center border-2"
   >
     <Icon size={15} />
   </span>

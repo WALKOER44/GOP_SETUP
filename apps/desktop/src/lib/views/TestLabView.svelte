@@ -167,10 +167,11 @@
 <div class="space-y-5">
   <div class="flex flex-wrap items-start justify-between gap-3">
     <div>
-      <h2 class="text-fg text-xl font-semibold tracking-tight">Test Lab</h2>
+      <h2 class="text-fg text-xl font-bold tracking-tight">Hardware Test Lab</h2>
       <p class="text-fg-muted mt-1 max-w-3xl text-sm leading-relaxed">
-        Interactive hardware checks with explicit start and stop controls. Audio, microphone, and
-        webcam access only begin when you press start, and stop immediately when you press stop.
+        Check keyboard input, screen patterns (dead pixels, uniformity, geometry), audio output,
+        microphone, and camera right here. Every test starts only when you press start and stops
+        immediately when you press stop.
       </p>
     </div>
     <button type="button" class="gop-btn text-xs" onclick={stopAll}>Stop all tests</button>

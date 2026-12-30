@@ -14,12 +14,12 @@
 </script>
 
 <header
-  class="border-border bg-bg/80 flex h-16 shrink-0 items-center justify-between gap-4 border-b px-4 backdrop-blur sm:px-6 lg:px-8"
+  class="border-border bg-surface flex h-16 shrink-0 items-center justify-between gap-4 border-b-2 px-4 sm:px-6 lg:px-8"
 >
   <div class="flex min-w-0 items-center gap-3">
     <button
       type="button"
-      class="border-border bg-surface text-fg-muted hover:text-fg inline-flex size-9 shrink-0 items-center justify-center rounded-lg border transition-colors lg:hidden"
+      class="border-border bg-surface text-fg hover:bg-surface-muted shadow-brutal-sm inline-flex size-9 shrink-0 items-center justify-center border-2 transition-all active:translate-x-[2px] active:translate-y-[2px] active:shadow-none lg:hidden"
       aria-label="Open navigation"
       aria-controls="gop-sidebar"
       aria-expanded={menuOpen}
@@ -28,32 +28,34 @@
       <Menu size={18} />
     </button>
     <div class="min-w-0">
-      <p class="text-fg-muted text-[11px] font-medium tracking-[0.14em] uppercase">{group}</p>
-      <h1 class="text-fg truncate text-base font-semibold">{title}</h1>
+      <p class="text-fg-muted font-mono text-[10px] font-semibold tracking-[0.16em] uppercase">
+        {group}
+      </p>
+      <h1 class="text-fg truncate text-base font-bold">{title}</h1>
     </div>
   </div>
 
   <div class="flex shrink-0 items-center gap-2">
     <span
-      class="border-accent/25 bg-accent-soft text-accent inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium"
+      class="border-border bg-accent-soft text-fg shadow-brutal-sm inline-flex items-center gap-1.5 border-2 px-3 py-1.5 font-mono text-[10px] font-semibold tracking-wider uppercase"
       title="Data pada halaman ini diperbarui otomatis secara berkala"
     >
-      <span class="relative flex size-1.5" aria-hidden="true">
+      <span class="relative flex size-2" aria-hidden="true">
         <span
-          class="bg-accent absolute inline-flex h-full w-full rounded-full opacity-60 motion-safe:animate-ping"
+          class="bg-accent absolute inline-flex h-full w-full opacity-60 motion-safe:animate-ping"
         ></span>
-        <span class="bg-accent relative inline-flex size-1.5 rounded-full"></span>
+        <span class="bg-accent border-border relative inline-flex size-2 border"></span>
       </span>
       Realtime
     </span>
     <span
-      class="border-border bg-surface text-fg-muted hidden items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium lg:inline-flex"
+      class="border-border bg-surface text-fg-muted hidden items-center gap-1.5 border-2 px-3 py-1.5 font-mono text-[10px] font-medium tracking-wide uppercase lg:inline-flex"
     >
       PRD v1.6 · Local desktop
     </span>
     <button
       type="button"
-      class="border-border bg-surface text-fg-muted hover:border-accent/40 hover:text-fg inline-flex size-9 items-center justify-center rounded-lg border transition-colors"
+      class="border-border bg-surface text-fg hover:bg-surface-muted shadow-brutal-sm inline-flex size-9 items-center justify-center border-2 transition-all active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
       aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
       title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
       onclick={onToggleTheme}

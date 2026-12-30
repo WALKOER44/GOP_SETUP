@@ -2,9 +2,10 @@
 //!
 //! Every command is explicitly listed in `tauri::generate_handler!`. Commands
 //! are read-only unless the UI has collected explicit user approval, and no
-//! command accepts an arbitrary shell string.
+//! command accepts an arbitrary shell string. Blocking collectors run on a
+//! dedicated blocking thread pool so tab switches never stall the webview.
 
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use gop_core::drivers::{scan_drivers as scan_drivers_core, DriverScan};
 use gop_core::maintenance::{
@@ -18,7 +19,18 @@ use gop_core::{
 };
 
 /// Stateful, per-platform performance collector shared across IPC calls.
-struct PerformanceState(Mutex<Box<dyn PerformanceCollector>>);
+struct PerformanceState(Arc<Mutex<Box<dyn PerformanceCollector>>>);
+
+/// Runs a blocking collector on Tauri's blocking pool instead of the main thread.
+async fn run_blocking<T, F>(task: F) -> Result<T, GopError>
+where
+    T: Send + 'static,
+    F: FnOnce() -> T + Send + 'static,
+{
+    tauri::async_runtime::spawn_blocking(task)
+        .await
+        .map_err(|err| GopError::Internal(format!("background task failed: {err}")))
+}
 
 /// Returns static metadata about the running GOP core.
 #[tauri::command]
@@ -40,24 +52,28 @@ fn get_system_info() -> SystemInfo {
 
 /// Collects the current hardware inventory from OS interfaces.
 #[tauri::command]
-fn get_hardware_snapshot() -> HardwareSnapshot {
-    gop_core::hardware_snapshot()
+async fn get_hardware_snapshot() -> Result<HardwareSnapshot, GopError> {
+    run_blocking(gop_core::hardware_snapshot).await
 }
 
 /// Takes a live performance sample. Rate fields use the delta since the
 /// previous sample of this shell session.
 #[tauri::command]
-fn get_performance_snapshot(state: tauri::State<'_, PerformanceState>) -> PerformanceSnapshot {
-    match state.0.lock() {
+async fn get_performance_snapshot(
+    state: tauri::State<'_, PerformanceState>,
+) -> Result<PerformanceSnapshot, GopError> {
+    let collector = Arc::clone(&state.0);
+    run_blocking(move || match collector.lock() {
         Ok(mut collector) => collector.sample(),
         Err(poisoned) => poisoned.into_inner().sample(),
-    }
+    })
+    .await
 }
 
 /// Walks a directory tree and returns folder sizes, counts, and large files.
 #[tauri::command(rename_all = "snake_case")]
 async fn scan_storage(root: String, min_large_file_bytes: u64) -> Result<StorageScan, GopError> {
-    gop_core::storage::scan_storage(&root, min_large_file_bytes)
+    run_blocking(move || gop_core::storage::scan_storage(&root, min_large_file_bytes)).await?
 }
 
 /// Requests cancellation of the active storage scan or duplicate search.
@@ -69,85 +85,88 @@ fn cancel_storage_scan() {
 /// Finds duplicate files using size prefiltering and SHA-256 confirmation.
 #[tauri::command(rename_all = "snake_case")]
 async fn find_duplicates(root: String, min_size_bytes: u64) -> Result<DuplicateReport, GopError> {
-    gop_core::storage::find_duplicates(&root, min_size_bytes)
+    run_blocking(move || gop_core::storage::find_duplicates(&root, min_size_bytes)).await?
 }
 
 /// Lists safe cleanup candidates in cache and Trash locations.
 #[tauri::command]
-fn scan_cleanup() -> CleanupScan {
-    gop_core::storage::scan_cleanup()
+async fn scan_cleanup() -> Result<CleanupScan, GopError> {
+    run_blocking(gop_core::storage::scan_cleanup).await
 }
 
 /// Deletes selected cleanup candidates after explicit confirmation.
 #[tauri::command(rename_all = "snake_case")]
-fn delete_cleanup_candidates(paths: Vec<String>, confirm: bool) -> Result<CleanupResult, GopError> {
-    gop_core::storage::delete_cleanup_candidates(&paths, confirm)
+async fn delete_cleanup_candidates(
+    paths: Vec<String>,
+    confirm: bool,
+) -> Result<CleanupResult, GopError> {
+    run_blocking(move || gop_core::storage::delete_cleanup_candidates(&paths, confirm)).await?
 }
 
 /// Inventories PCI/USB devices and their bound kernel drivers.
 #[tauri::command]
-fn scan_drivers() -> DriverScan {
-    scan_drivers_core()
+async fn scan_drivers() -> Result<DriverScan, GopError> {
+    run_blocking(scan_drivers_core).await
 }
 
 /// Runs read-only local security checks.
 #[tauri::command]
-fn run_security_audit() -> SecurityAudit {
-    gop_core::security::run_security_audit()
+async fn run_security_audit() -> Result<SecurityAudit, GopError> {
+    run_blocking(gop_core::security::run_security_audit).await
 }
 
 /// Reads metadata and a SHA-256 digest for a chosen path without executing it.
 #[tauri::command]
 async fn analyze_file(path: String) -> Result<FileAnalysis, GopError> {
-    gop_core::security::analyze_file(&path)
+    run_blocking(move || gop_core::security::analyze_file(&path)).await?
 }
 
 /// Writes a JSON or HTML report under ~/GOP Reports with optional redaction.
 #[tauri::command]
 async fn generate_report(format: String, redact: bool) -> Result<ReportResult, GopError> {
-    gop_core::security::generate_report(&format, redact)
+    run_blocking(move || gop_core::security::generate_report(&format, redact)).await?
 }
 
 /// Lists installed applications from available package managers (read-only).
 #[tauri::command]
-fn list_apps() -> AppList {
-    gop_core::maintenance::list_apps()
+async fn list_apps() -> Result<AppList, GopError> {
+    run_blocking(gop_core::maintenance::list_apps).await
 }
 
 /// Pings a validated host for a bounded number of requests.
 #[tauri::command]
 async fn ping_host(host: String, count: u32) -> Result<NetToolResult, GopError> {
-    gop_core::maintenance::ping_host(&host, count)
+    run_blocking(move || gop_core::maintenance::ping_host(&host, count)).await?
 }
 
 /// Traces a route to a validated host with a hop limit.
 #[tauri::command(rename_all = "snake_case")]
 async fn trace_host(host: String, max_hops: u32) -> Result<NetToolResult, GopError> {
-    gop_core::maintenance::trace_host(&host, max_hops)
+    run_blocking(move || gop_core::maintenance::trace_host(&host, max_hops)).await?
 }
 
 /// Resolves a validated host name or address.
 #[tauri::command]
 async fn resolve_host(host: String) -> Result<NetToolResult, GopError> {
-    gop_core::maintenance::resolve_host(&host)
+    run_blocking(move || gop_core::maintenance::resolve_host(&host)).await?
 }
 
 /// Builds evidence-based diagnoses from live snapshots.
 #[tauri::command]
-async fn diagnose() -> DiagnosisReport {
-    gop_core::maintenance::diagnose()
+async fn diagnose() -> Result<DiagnosisReport, GopError> {
+    run_blocking(gop_core::maintenance::diagnose).await
 }
 
 /// Reports boot mode, failed services, boot errors, and available repair tools.
 #[tauri::command]
-fn rescue_status() -> RescueStatus {
-    gop_core::maintenance::rescue_status()
+async fn rescue_status() -> Result<RescueStatus, GopError> {
+    run_blocking(gop_core::maintenance::rescue_status).await
 }
 
 /// Lists local plugin manifests; all plugins stay disabled without signature verification.
 #[tauri::command]
-fn list_plugins() -> PluginList {
-    gop_core::maintenance::list_plugins()
+async fn list_plugins() -> Result<PluginList, GopError> {
+    run_blocking(gop_core::maintenance::list_plugins).await
 }
 
 /// Reports update capability without contacting the network.
@@ -160,9 +179,9 @@ fn get_update_status() -> UpdateStatus {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .manage(PerformanceState(Mutex::new(
+        .manage(PerformanceState(Arc::new(Mutex::new(
             gop_core::new_performance_collector(),
-        )))
+        ))))
         .invoke_handler(tauri::generate_handler![
             get_app_info,
             get_runtime_paths,
