@@ -58,12 +58,12 @@
   onMount(() => {
     void loadStatic();
     if (!isTauriRuntime()) return;
-    // Shared 1.5s sampler also feeds the Dynamic Island, so IPC is not doubled.
+    // Shared 2s sampler also feeds the Dynamic Island, so IPC is not doubled.
     const stopPerf = subscribePerformance((snapshot) => {
       if (snapshot) perf = snapshot;
     });
     // Hardware inventory changes rarely and is the heaviest collector, so it
-    // refreshes on the slow cadence while live counters stay at 1.5s.
+    // refreshes on the slow cadence while live counters stay at 2s.
     const stopStatic = startPolling(() => loadStatic(true), LIVE_INTERVALS.slow, {
       immediate: false,
     });
@@ -238,7 +238,7 @@
           </span>
           <div>
             <h2 class="gop-section-title">Live performance</h2>
-            <p class="text-fg-muted text-xs">Polls the same stateful collector every 1.5 seconds</p>
+            <p class="text-fg-muted text-xs">Polls the same stateful collector every 2 seconds</p>
           </div>
         </div>
         <button type="button" class="gop-btn text-xs" onclick={() => onNavigate('performance')}>

@@ -14,6 +14,7 @@ import {
   FolderSearch,
   FolderTree,
   HardDrive,
+  KeyRound,
   Keyboard,
   LayoutDashboard,
   LifeBuoy,
@@ -67,6 +68,7 @@ export const navIcons: Record<NavIcon, IconComponent> = {
   plugins: Puzzle,
   reports: FileText,
   updates: RefreshCw,
+  activation: KeyRound,
   settings: Settings,
 };
 

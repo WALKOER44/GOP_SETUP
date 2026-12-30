@@ -133,7 +133,7 @@
                 {panelPerf.cpu.temperature_c !== null
                   ? `CPU ${panelPerf.cpu.temperature_c.toFixed(1)} °C`
                   : 'CPU temp Unavailable'} · {panelPerf.sensors.temperatures.length +
-                  panelPerf.sensors.fans.length} sensors · live 1.5s
+                  panelPerf.sensors.fans.length} sensors · live 2s
               </p>
             {:else}
               <p class="text-[11px] text-[#f5f3ec]/60">

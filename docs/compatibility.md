@@ -31,6 +31,7 @@ yang benar-benar dijalankan, bukan target PRD.
 | Reports HTML/JSON + redaksi | ✅ | ✅ (path memakai `HOME`) | ✅ |
 | Plugin manifest | ⚠️ Dibaca, semua disabled | ⚠️ Sama | ⚠️ Sama |
 | Update check | `Unavailable` | `Unavailable` | `Unavailable` |
+| Aktivasi Windows/Office (MAS: Online KMS/HWID/Ohook/TSforge) | `Unsupported` (perintah tetap bisa disalin) | ⚠️ Implemented, belum diuji di build Windows (butuh PowerShell 5+, internet, UAC) | `Unsupported` |
 | Portable launcher | ✅ script referensi Linux | `Unsupported` | `Unsupported` |
 | Universal Setup bootstrapper | ✅ script referensi Linux | `Unsupported` | `Unsupported` |
 | Bundling installer | ✅ `.deb` (1.82 MiB) + AppImage (109.40 MiB, via `scripts/build-appimage.sh`) teruji | ❌ | ❌ |

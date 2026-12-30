@@ -1,6 +1,8 @@
 import { invoke } from '@tauri-apps/api/core';
 
 import type {
+  ActivationRunResult,
+  ActivationStatus,
   AppInfo,
   AppList,
   CleanupResult,
@@ -143,3 +145,13 @@ export const listPlugins = () =>
   cached('list_plugins', 15000, () => call<PluginList>('list_plugins'), 120000);
 export const fetchUpdateStatus = () =>
   cached('update_status', 30000, () => call<UpdateStatus>('get_update_status'), 120000);
+
+export const fetchActivationStatus = () =>
+  cached('activation_status', 15000, () => call<ActivationStatus>('get_activation_status'), 60000);
+export const refreshActivationStatus = async (): Promise<ActivationStatus> => {
+  const value = await call<ActivationStatus>('get_activation_status');
+  cache.set('activation_status', { value, at: Date.now() });
+  return value;
+};
+export const runActivationMethod = (method: string, confirm: boolean) =>
+  call<ActivationRunResult>('run_activation_method', { method, confirm });

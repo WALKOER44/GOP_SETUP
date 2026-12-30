@@ -77,7 +77,7 @@ function stop(): void {
 }
 
 /**
- * Subscribes to the single shared performance sampler (1.5s cadence, paused
+ * Subscribes to the single shared performance sampler (2s cadence, paused
  * while hidden). Dashboard, Performance Monitor, and the Dynamic Island share
  * one IPC loop instead of each starting their own stateful collector call.
  */

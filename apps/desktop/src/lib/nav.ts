@@ -31,6 +31,7 @@ export type NavIcon =
   | 'plugins'
   | 'reports'
   | 'updates'
+  | 'activation'
   | 'settings';
 
 export interface NavItem {
@@ -343,6 +344,16 @@ export const navItems: readonly NavItem[] = [
       'Signed update manifests with OS and architecture checks, checksum verification, and staged rollout.',
   },
   {
+    id: 'activation',
+    label: 'Windows Activation',
+    tabLabel: 'Activation',
+    group: 'System',
+    icon: 'activation',
+    phase: 'Phase 14',
+    summary:
+      'Check Windows and Office activation status and launch fixed Microsoft Activation Scripts (MAS) Online KMS, HWID, or Ohook methods with explicit approval on Windows.',
+  },
+  {
     id: 'settings',
     label: 'Settings',
     tabLabel: 'Settings',
@@ -412,7 +423,7 @@ export const navSections: readonly NavSection[] = [
     key: 'system',
     label: 'System',
     icon: 'settings',
-    itemIds: ['reports', 'plugins', 'updates', 'settings'],
+    itemIds: ['reports', 'plugins', 'updates', 'activation', 'settings'],
   },
 ];
 

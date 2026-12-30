@@ -14,6 +14,7 @@
     sectionItems,
     type NavSection,
   } from './lib/nav';
+  import ActivationView from './lib/views/ActivationView.svelte';
   import DashboardView from './lib/views/DashboardView.svelte';
   import DriversView from './lib/views/DriversView.svelte';
   import HardwareView from './lib/views/HardwareView.svelte';
@@ -257,6 +258,8 @@
               <PluginsView />
             {:else if activeItem.id === 'updates'}
               <UpdatesView />
+            {:else if activeItem.id === 'activation'}
+              <ActivationView />
             {:else if activeItem.id === 'settings'}
               <SettingsView {theme} onToggleTheme={toggleTheme} />
             {:else}

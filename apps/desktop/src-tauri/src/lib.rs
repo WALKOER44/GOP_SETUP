@@ -7,6 +7,7 @@
 
 use std::sync::{Arc, Mutex};
 
+use gop_core::activation::{ActivationRunResult, ActivationStatus};
 use gop_core::drivers::{scan_drivers as scan_drivers_core, DriverScan};
 use gop_core::maintenance::{
     AppList, DiagnosisReport, NetToolResult, PluginList, RescueStatus, UpdateStatus,
@@ -175,6 +176,21 @@ fn get_update_status() -> UpdateStatus {
     gop_core::maintenance::update_status()
 }
 
+/// Reports Windows/Office activation status (Windows only; Unsupported elsewhere).
+#[tauri::command]
+async fn get_activation_status() -> Result<ActivationStatus, GopError> {
+    run_blocking(gop_core::activation::activation_status).await
+}
+
+/// Launches a fixed, allowlisted MAS activation method after explicit approval.
+#[tauri::command(rename_all = "snake_case")]
+async fn run_activation_method(
+    method: String,
+    confirm: bool,
+) -> Result<ActivationRunResult, GopError> {
+    run_blocking(move || gop_core::activation::run_activation(&method, confirm)).await?
+}
+
 /// Builds and runs the desktop application.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -204,7 +220,9 @@ pub fn run() {
             diagnose,
             rescue_status,
             list_plugins,
-            get_update_status
+            get_update_status,
+            get_activation_status,
+            run_activation_method
         ])
         .run(tauri::generate_context!())
         .expect("failed to run the GOP desktop shell");

@@ -484,3 +484,50 @@ export interface UpdateStatus {
   detail: string;
   checked_online: boolean;
 }
+
+export interface ActivationMethod {
+  id: string;
+  label: string;
+  target: string;
+  switches: string;
+  detail: string;
+  powershell: string;
+  requires_admin: boolean;
+}
+
+export interface LicenseInfo {
+  product: string;
+  name: string;
+  description: string;
+  license_status: number | null;
+  state: string;
+  activated: boolean;
+  grace_minutes: number | null;
+}
+
+export interface ActivationStatus {
+  platform: string;
+  supported: boolean;
+  status: ComponentStatus;
+  summary: string;
+  windows: LicenseInfo[];
+  office: LicenseInfo[];
+  windows_activated: boolean;
+  office_activated: boolean;
+  methods: ActivationMethod[];
+  mas_command: string;
+  notes: string[];
+  checked_at_ms: number;
+}
+
+export interface ActivationRunResult {
+  method: string;
+  label: string;
+  switches: string;
+  launched: boolean;
+  exit_code: number | null;
+  output: string;
+  duration_ms: number;
+  summary: string;
+  notes: string[];
+}

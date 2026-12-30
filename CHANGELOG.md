@@ -3,6 +3,45 @@
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versi mengikuti
 `Cargo.toml` workspace dan `apps/desktop/package.json`.
 
+## [Unreleased] — Windows & Office KMS Activation
+
+### Added
+
+- **Menu Activation (System › Activation)** — `ActivationView.svelte`, halaman baru untuk cek
+  status lisensi Windows/Office dan menjalankan aktivasi lewat Microsoft Activation Scripts
+  (MAS) dengan metode tetap:
+  - **Online KMS**: `/K-Windows`, `/K-Office`, `/K-WindowsOffice` (180 hari, auto-renew).
+  - **HWID**: `/HWID` (lisensi digital permanen Windows 10/11).
+  - **Ohook**: `/Ohook` (aktivasi Office offline permanen).
+  - **TSforge**: `/Z-Windows`, `/Z-Office`.
+  - **MAS interactive menu**: `irm https://get.activated.win | iex`.
+  - Setiap metode menampilkan perintah PowerShell lengkap + tombol **Copy**, dan kartu manual
+    one-liner resmi `irm https://get.activated.win | iex`.
+- **Backend `crates/gop-core/src/activation.rs`**:
+  - `activation_status()` membaca lisensi lewat PowerShell read-only
+    (`Get-CimInstance SoftwareLicensingProduct`, fallback `Get-WmiObject`), memetakan
+    `LicenseStatus` (1 = Licensed, grace/notification/unlicensed) dan memisahkan entri
+    Windows vs Office. Di non-Windows mengembalikan `Unsupported` secara jujur sambil tetap
+    mengirim daftar metode + perintah untuk disalin.
+  - `run_activation(method, confirm)` hanya menerima **id metode dari allowlist** (tidak ada
+    string shell bebas), menolak tanpa `confirm = true`, dan di Windows menulis helper `.ps1`
+    tetap lalu membuka PowerShell elevated via UAC (`Start-Process -Verb RunAs -NoExit`).
+  - Tauri commands baru: `get_activation_status`, `run_activation_method` (via
+    `spawn_blocking`), terdaftar di `generate_handler!`.
+- **UI**: panel konfirmasi eksplisit sebelum menjalankan aktivasi (menampilkan perintah persis,
+  sumber `https://get.activated.win`, syarat internet + admin), status lisensi per produk,
+  tombol Refresh, polling status 20 detik, dan hasil peluncuran jendela elevated. Di Linux
+  tombol Activate dinonaktifkan dengan label "Windows only" + penjelasan.
+- **Navigasi**: item `activation` (tab "Activation") ditambahkan ke section **System**,
+  ikon `KeyRound`, terdaftar di Command Palette.
+- Unit test Rust untuk allowlist metode, format one-liner, parser JSON lisensi (array/objek),
+  label LicenseStatus, validasi konfirmasi/metode, dan status `Unsupported` non-Windows.
+
+### Fixed
+
+- Label interval sampler diselaraskan ke 2 detik di `DashboardView.svelte`, `DynamicIsland.svelte`,
+  dan komentar `livePerf.ts` (sebelumnya masih menulis 1.5 detik).
+
 ## [Unreleased] — Command Palette, Session Restore & Launcher WM Fix
 
 ### Added / Changed

@@ -4,6 +4,7 @@
 //! live behind OS adapters. Storage, driver, security, and maintenance modules
 //! orchestrate those primitives without ever fabricating missing data.
 
+pub mod activation;
 pub mod app_info;
 pub mod drivers;
 pub mod maintenance;
