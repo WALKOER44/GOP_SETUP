@@ -1,0 +1,170 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --gop-bg: #f4f6f9;
+  --gop-surface: #ffffff;
+  --gop-surface-muted: #eef2f6;
+  --gop-border: #dce3eb;
+  --gop-fg: #0f1a26;
+  --gop-fg-muted: #5d6b7e;
+  --gop-accent: #047857;
+  --gop-accent-strong: #065f46;
+  --gop-accent-soft: #e1f5ec;
+  --gop-info: #1d4ed8;
+  --gop-warn: #b45309;
+  --gop-danger: #b91c1c;
+  --gop-sidebar: #ffffff;
+  --gop-grid-line: rgba(15, 26, 38, 0.05);
+}
+
+.dark {
+  color-scheme: dark;
+  --gop-bg: #090d12;
+  --gop-surface: #0f151d;
+  --gop-surface-muted: #141c26;
+  --gop-border: #1d2836;
+  --gop-fg: #e6edf4;
+  --gop-fg-muted: #8a98ab;
+  --gop-accent: #34d399;
+  --gop-accent-strong: #6ee7b7;
+  --gop-accent-soft: #0f2a23;
+  --gop-info: #7aa2ff;
+  --gop-warn: #fbbf24;
+  --gop-danger: #f87171;
+  --gop-sidebar: #0c1118;
+  --gop-grid-line: rgba(230, 237, 244, 0.045);
+}
+
+@theme inline {
+  --color-bg: var(--gop-bg);
+  --color-surface: var(--gop-surface);
+  --color-surface-muted: var(--gop-surface-muted);
+  --color-border: var(--gop-border);
+  --color-fg: var(--gop-fg);
+  --color-fg-muted: var(--gop-fg-muted);
+  --color-accent: var(--gop-accent);
+  --color-accent-strong: var(--gop-accent-strong);
+  --color-accent-soft: var(--gop-accent-soft);
+  --color-info: var(--gop-info);
+  --color-warn: var(--gop-warn);
+  --color-danger: var(--gop-danger);
+  --color-sidebar: var(--gop-sidebar);
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #app {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-bg text-fg font-sans antialiased;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--gop-accent);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--gop-accent-soft);
+    color: var(--gop-fg);
+  }
+}
+
+@layer components {
+  .gop-card {
+    @apply border-border bg-surface rounded-2xl border p-5 sm:p-6;
+  }
+
+  .gop-card-tight {
+    @apply border-border bg-surface rounded-xl border p-4;
+  }
+
+  .gop-btn {
+    @apply border-border bg-surface text-fg hover:border-accent/40 hover:text-accent inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .gop-btn-primary {
+    @apply bg-accent hover:bg-accent-strong inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .gop-input {
+    @apply border-border bg-surface text-fg placeholder:text-fg-muted/70 focus:border-accent rounded-lg border px-3 py-2 text-sm transition-colors outline-none;
+  }
+
+  .gop-label {
+    @apply text-fg-muted text-[11px] font-medium tracking-[0.12em] uppercase;
+  }
+
+  .gop-section-title {
+    @apply text-fg text-sm font-semibold;
+  }
+
+  .gop-table {
+    @apply w-full border-collapse text-left text-sm;
+  }
+
+  .gop-table th {
+    @apply text-fg-muted border-border border-b px-3 py-2 text-[11px] font-semibold tracking-wide uppercase;
+  }
+
+  .gop-table td {
+    @apply border-border border-b px-3 py-2 align-top;
+  }
+
+  .gop-table tr:last-child td {
+    @apply border-b-0;
+  }
+
+  .gop-kv {
+    @apply border-border bg-border grid gap-px overflow-hidden rounded-xl border;
+  }
+
+  .gop-kv > div {
+    @apply bg-surface px-4 py-3;
+  }
+
+  .gop-kv dt {
+    @apply text-fg-muted text-[11px] font-medium tracking-wide uppercase;
+  }
+
+  .gop-kv dd {
+    @apply text-fg mt-0.5 font-mono text-sm break-words;
+  }
+}
+
+@layer utilities {
+  .gop-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--gop-border) transparent;
+  }
+
+  .gop-scroll::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  .gop-scroll::-webkit-scrollbar-thumb {
+    background: var(--gop-border);
+    border-radius: 999px;
+  }
+
+  .gop-grid-bg {
+    background-image:
+      linear-gradient(var(--gop-grid-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--gop-grid-line) 1px, transparent 1px);
+    background-size: 28px 28px;
+  }
+}

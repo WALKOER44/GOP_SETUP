@@ -1,0 +1,13 @@
+[package]
+name = "gop-platform"
+description = "OS detection, permission status, and performance counters with per-OS adapters"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+gop-common.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

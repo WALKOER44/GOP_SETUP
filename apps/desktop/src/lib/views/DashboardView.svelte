@@ -1,0 +1,362 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import {
+    Activity,
+    ArrowRight,
+    Info,
+    Lock,
+    RotateCcw,
+    ShieldCheck,
+    Terminal,
+  } from '@lucide/svelte';
+
+  import type { AppInfoState } from '../appInfo';
+  import {
+    asMessage,
+    fetchHardwareSnapshot,
+    fetchPerformanceSnapshot,
+    fetchSystemInfo,
+    isTauriRuntime,
+  } from '../api';
+  import StatusBadge from '../components/StatusBadge.svelte';
+  import { formatBytes, formatMhz, formatPercent, formatRate, formatUptime } from '../format';
+  import type { HardwareSnapshot, PerformanceSnapshot, SystemInfo } from '../types';
+
+  interface Props {
+    appInfo: AppInfoState;
+    onRetry: () => void;
+    onNavigate: (id: string) => void;
+  }
+
+  let { appInfo, onRetry, onNavigate }: Props = $props();
+
+  let system = $state<SystemInfo | null>(null);
+  let hardware = $state<HardwareSnapshot | null>(null);
+  let perf = $state<PerformanceSnapshot | null>(null);
+  let loading = $state(true);
+  let error = $state<string | null>(null);
+
+  async function loadStatic(): Promise<void> {
+    if (!isTauriRuntime()) {
+      loading = false;
+      error = 'Browser preview: launch the GOP desktop shell to read OS and hardware data.';
+      return;
+    }
+    loading = true;
+    error = null;
+    try {
+      const [sys, hw] = await Promise.all([fetchSystemInfo(), fetchHardwareSnapshot()]);
+      system = sys;
+      hardware = hw;
+    } catch (err) {
+      error = asMessage(err);
+    } finally {
+      loading = false;
+    }
+  }
+
+  async function pollPerformance(): Promise<void> {
+    if (!isTauriRuntime()) return;
+    try {
+      perf = await fetchPerformanceSnapshot();
+    } catch {
+      // The bridge state is already surfaced by the static load error.
+    }
+  }
+
+  onMount(() => {
+    void loadStatic();
+    void pollPerformance();
+    const timer = window.setInterval(() => void pollPerformance(), 2000);
+    return () => window.clearInterval(timer);
+  });
+
+  let cpuShort = $derived(
+    hardware?.cpu.model
+      ?.replace(/\((R|TM)\)/g, '')
+      .replace(/\s+CPU.*$/, '')
+      .trim() ?? null,
+  );
+  let fastestDrive = $derived(
+    hardware?.storage.reduce((sum, drive) => sum + drive.size_bytes, 0) ?? 0,
+  );
+</script>
+
+<div class="space-y-5">
+  <section class="gop-grid-bg border-border bg-surface relative overflow-hidden rounded-2xl border">
+    <div
+      class="bg-accent/10 pointer-events-none absolute -top-28 -right-20 size-80 rounded-full blur-3xl"
+      aria-hidden="true"
+    ></div>
+    <div class="relative p-6 sm:p-8">
+      <div class="flex flex-wrap items-center gap-2">
+        <span
+          class="border-accent/25 bg-accent-soft text-accent inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold"
+        >
+          <span class="bg-accent size-1.5 rounded-full" aria-hidden="true"></span>
+          Live OS detection
+        </span>
+        {#if system}
+          <StatusBadge status={system.status} />
+        {/if}
+      </div>
+      <h2 class="text-fg mt-4 max-w-2xl text-2xl font-semibold tracking-tight sm:text-3xl">
+        {system ? system.os_pretty_name : 'One app. Complete PC intelligence.'}
+      </h2>
+      <p class="text-fg-muted mt-3 max-w-2xl text-sm leading-relaxed">
+        {#if system}
+          Kernel {system.kernel_version} · {system.architecture} · host {system.hostname}
+          {#if system.uptime_seconds !== null}· up {formatUptime(system.uptime_seconds)}{/if}
+        {:else if loading}
+          Reading operating system and hardware data from the Rust core…
+        {:else}
+          {error ?? 'Launch the desktop shell to read real data from the operating system.'}
+        {/if}
+      </p>
+      {#if system}
+        <p class="text-fg-muted mt-2 text-xs">{system.permission.summary}</p>
+      {/if}
+    </div>
+  </section>
+
+  {#if error && !system}
+    <section class="border-border bg-surface-muted/60 rounded-2xl border border-dashed p-5">
+      <p class="text-fg flex items-start gap-2 text-sm">
+        <Info size={16} class="text-fg-muted mt-0.5 shrink-0" />
+        {error}
+      </p>
+      <button type="button" class="gop-btn mt-3 text-xs" onclick={() => void loadStatic()}>
+        <RotateCcw size={13} />
+        Retry
+      </button>
+    </section>
+  {/if}
+
+  <section class="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="Hardware summary">
+    <button
+      type="button"
+      class="border-border bg-surface hover:border-accent/40 rounded-2xl border p-4 text-left transition-colors"
+      onclick={() => onNavigate('cpu')}
+    >
+      <p class="gop-label">Processor</p>
+      <p class="text-fg mt-2 truncate text-base font-semibold">
+        {cpuShort ?? 'Unavailable'}
+      </p>
+      <p class="text-fg-muted mt-0.5 text-xs">
+        {#if hardware?.cpu.logical_threads}
+          {hardware.cpu.physical_cores ?? '—'} cores · {hardware.cpu.logical_threads} threads
+        {:else}
+          No CPU data
+        {/if}
+      </p>
+    </button>
+    <button
+      type="button"
+      class="border-border bg-surface hover:border-accent/40 rounded-2xl border p-4 text-left transition-colors"
+      onclick={() => onNavigate('ram')}
+    >
+      <p class="gop-label">Memory</p>
+      <p class="text-fg mt-2 text-base font-semibold">
+        {hardware ? formatBytes(hardware.memory.used_bytes) : 'Unavailable'}
+      </p>
+      <p class="text-fg-muted mt-0.5 text-xs">
+        {hardware ? `of ${formatBytes(hardware.memory.total_bytes)} total` : 'No memory data'}
+      </p>
+    </button>
+    <button
+      type="button"
+      class="border-border bg-surface hover:border-accent/40 rounded-2xl border p-4 text-left transition-colors"
+      onclick={() => onNavigate('storage')}
+    >
+      <p class="gop-label">Storage</p>
+      <p class="text-fg mt-2 text-base font-semibold">
+        {hardware ? formatBytes(fastestDrive) : 'Unavailable'}
+      </p>
+      <p class="text-fg-muted mt-0.5 text-xs">
+        {hardware ? `${hardware.storage.length} physical drive(s)` : 'No storage data'}
+      </p>
+    </button>
+    <button
+      type="button"
+      class="border-border bg-surface hover:border-accent/40 rounded-2xl border p-4 text-left transition-colors"
+      onclick={() => onNavigate('network')}
+    >
+      <p class="gop-label">Network</p>
+      <p class="text-fg mt-2 text-base font-semibold">
+        {hardware?.network.adapters.length ?? 'Unavailable'}
+      </p>
+      <p class="text-fg-muted mt-0.5 truncate text-xs">
+        {hardware?.network.adapters.map((a) => a.name).join(', ') || 'No adapters detected'}
+      </p>
+    </button>
+  </section>
+
+  <div class="grid gap-5 lg:grid-cols-5">
+    <section class="gop-card lg:col-span-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <span
+            class="bg-surface-muted text-fg-muted flex size-8 items-center justify-center rounded-lg"
+          >
+            <Activity size={16} />
+          </span>
+          <div>
+            <h2 class="gop-section-title">Live performance</h2>
+            <p class="text-fg-muted text-xs">Polls the same stateful collector every 2 seconds</p>
+          </div>
+        </div>
+        <button type="button" class="gop-btn text-xs" onclick={() => onNavigate('performance')}>
+          Open monitor
+          <ArrowRight size={13} />
+        </button>
+      </div>
+
+      {#if perf}
+        <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div class="gop-card-tight">
+            <p class="gop-label">CPU load</p>
+            <p class="text-fg mt-1 text-xl font-semibold">
+              {formatPercent(perf.cpu.usage_percent)}
+            </p>
+            <p class="text-fg-muted mt-1 truncate text-xs">
+              {perf.cpu.current_mhz !== null
+                ? `${formatMhz(perf.cpu.current_mhz)}${perf.cpu.max_mhz ? ` / ${formatMhz(perf.cpu.max_mhz)}` : ''}`
+                : 'Clock unavailable'}
+            </p>
+          </div>
+          <div class="gop-card-tight">
+            <p class="gop-label">Memory</p>
+            <p class="text-fg mt-1 text-xl font-semibold">
+              {formatPercent(perf.memory.usage_percent)}
+            </p>
+            <p class="text-fg-muted mt-1 text-xs">
+              {formatBytes(perf.memory.used_bytes)} / {formatBytes(perf.memory.total_bytes)}
+            </p>
+          </div>
+          <div class="gop-card-tight">
+            <p class="gop-label">CPU temperature</p>
+            <p class="text-fg mt-1 text-xl font-semibold">
+              {perf.cpu.temperature_c !== null
+                ? `${perf.cpu.temperature_c.toFixed(1)} °C`
+                : 'Unavailable'}
+            </p>
+            <p class="text-fg-muted mt-1 text-xs">hwmon sensor</p>
+          </div>
+          <div class="gop-card-tight">
+            <p class="gop-label">Disk I/O</p>
+            <p class="text-fg mt-1 text-sm font-semibold">
+              R {formatRate(perf.disk_io.read_bytes_per_sec)}
+            </p>
+            <p class="text-fg-muted text-xs">W {formatRate(perf.disk_io.write_bytes_per_sec)}</p>
+          </div>
+          <div class="gop-card-tight">
+            <p class="gop-label">Network</p>
+            <p class="text-fg mt-1 text-sm font-semibold">
+              ↓ {formatRate(perf.network.rx_bytes_per_sec)}
+            </p>
+            <p class="text-fg-muted text-xs">↑ {formatRate(perf.network.tx_bytes_per_sec)}</p>
+          </div>
+          <div class="gop-card-tight">
+            <p class="gop-label">Sensors</p>
+            <p class="text-fg mt-1 text-xl font-semibold">
+              {perf.sensors.temperatures.length + perf.sensors.fans.length}
+            </p>
+            <p class="text-fg-muted mt-1 text-xs">
+              {perf.sensors.status === 'ok' ? 'readings' : 'no readings'}
+            </p>
+          </div>
+        </div>
+      {:else}
+        <p class="text-fg-muted mt-4 text-sm">
+          Performance samples are not available in this context.
+        </p>
+      {/if}
+    </section>
+
+    <div class="space-y-5 lg:col-span-2">
+      <section class="gop-card">
+        <h2 class="gop-section-title">Rust core bridge</h2>
+        <p class="text-fg-muted mt-0.5 text-xs">IPC · read-only telemetry for this page</p>
+        <div class="mt-3">
+          {#if appInfo.status === 'ready'}
+            <dl class="gop-kv">
+              <div>
+                <dt>Product</dt>
+                <dd>{appInfo.info.name} {appInfo.info.version}</dd>
+              </div>
+              <div>
+                <dt>Build</dt>
+                <dd>{appInfo.info.phase}</dd>
+              </div>
+            </dl>
+          {:else if appInfo.status === 'unavailable'}
+            <p class="text-fg-muted text-xs leading-relaxed">{appInfo.reason}</p>
+            <button type="button" class="gop-btn mt-3 text-xs" onclick={onRetry}>
+              <RotateCcw size={13} />
+              Retry bridge check
+            </button>
+          {:else}
+            <p class="text-fg-muted text-sm">Checking the Rust core…</p>
+          {/if}
+        </div>
+      </section>
+
+      <section class="gop-card">
+        <h2 class="gop-section-title">Quick actions</h2>
+        <div class="mt-3 flex flex-wrap gap-2">
+          <button
+            type="button"
+            class="gop-btn text-xs"
+            onclick={() => onNavigate('space-analyzer')}
+          >
+            Analyze disk space
+          </button>
+          <button
+            type="button"
+            class="gop-btn text-xs"
+            onclick={() => onNavigate('security-center')}
+          >
+            Security audit
+          </button>
+          <button type="button" class="gop-btn text-xs" onclick={() => onNavigate('driver-scan')}>
+            Scan drivers
+          </button>
+          <button type="button" class="gop-btn text-xs" onclick={() => onNavigate('reports')}>
+            Export report
+          </button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <section class="grid gap-3 sm:grid-cols-3" aria-label="Safety baseline">
+    <div class="gop-card-tight">
+      <div class="flex items-center gap-2">
+        <ShieldCheck size={16} class="text-accent" />
+        <h3 class="text-fg text-sm font-semibold">Least privilege</h3>
+      </div>
+      <p class="text-fg-muted mt-1.5 text-xs leading-relaxed">
+        {system?.permission.summary ?? 'Privilege context is reported by the platform adapter.'}
+      </p>
+    </div>
+    <div class="gop-card-tight">
+      <div class="flex items-center gap-2">
+        <Lock size={16} class="text-accent" />
+        <h3 class="text-fg text-sm font-semibold">No arbitrary shell</h3>
+      </div>
+      <p class="text-fg-muted mt-1.5 text-xs leading-relaxed">
+        The UI reaches an explicit command allowlist. Destructive actions require approval.
+      </p>
+    </div>
+    <div class="gop-card-tight">
+      <div class="flex items-center gap-2">
+        <Terminal size={16} class="text-accent" />
+        <h3 class="text-fg text-sm font-semibold">No telemetry</h3>
+      </div>
+      <p class="text-fg-muted mt-1.5 text-xs leading-relaxed">
+        Nothing leaves the device and no account is required. Host identifiers are redacted in
+        reports by default.
+      </p>
+    </div>
+  </section>
+</div>

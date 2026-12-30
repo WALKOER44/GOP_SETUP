@@ -1,0 +1,65 @@
+# Changelog
+
+Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versi mengikuti
+`Cargo.toml` workspace dan `apps/desktop/package.json`.
+
+## [0.1.0] — 2026-12-30
+
+Build desktop fungsional pertama (Linux x86_64). Mencakup fitur lokal Phase 1–14, referensi
+Phase 15–16, dan dokumentasi/QA Phase 17.
+
+### Added
+
+- **Fondasi**: workspace Cargo 5 crate (`gop-common`, `gop-core`, `gop-platform`, `gop-hardware`,
+  `gop-desktop`), shell Tauri 2, UI Svelte 5 + TypeScript + Tailwind v4, 32 item navigasi,
+  14 view, tema light/dark, CSP ketat, capability `core:default`.
+- **OS & hardware**: deteksi OS/kernel/arsitektur/hostname/permission; inventory CPU, GPU, RAM,
+  storage, network, motherboard, battery, display, USB, audio, kamera, Bluetooth; status jujur
+  `Unavailable`/`Permission Required`/`Unsupported`.
+- **Dashboard & Explorer**: Dashboard live, CPU/GPU/RAM/Storage/Network/Motherboard/Peripherals,
+  Relationship View, Performance Monitor (poll 2 detik, grafik + per-core + sensor).
+- **Storage**: Storage Overview, Space Analyzer, Folder Explorer, Large File Finder, scan
+  cancellable read-only; Duplicate Finder (prefilter ukuran + SHA-256); Cleanup Wizard dengan
+  review dan konfirmasi wajib, dibatasi ke `~/.cache` dan `~/.local/share/Trash/files`.
+- **Test Lab**: keyboard, display pattern, audio tone, microphone, webcam, inventaris USB/Bluetooth.
+- **Drivers**: scan PCI/USB dari sysfs + `lspci`, driver terikat, versi modul, status. Katalog
+  online jujur `Unavailable`.
+- **Maintenance**: App Manager read-only (pacman/flatpak/snap), Network Lab (ping/trace/resolve
+  tervalidasi tanpa shell), Fix Center/Smart Assistant (diagnosa berbasis bukti + confidence),
+  Rescue Center (boot mode, failed units, error log, tool resmi).
+- **Security & Reports**: 8 audit check read-only, analisis file SHA-256/permission/owner/paket,
+  laporan HTML/JSON ke folder reports dengan redaksi default (hostname, MAC, IP, gateway, DNS).
+- **Plugins & Updates**: daftar manifest plugin lokal (semua disabled tanpa verifikasi signature);
+  update status jujur `Unavailable` tanpa network call.
+- **Settings**: tema, preferensi redaksi, lokasi runtime, mode portable, info build.
+- **Runtime paths & portable**: `gop-core::paths`, env `GOP_DATA_DIR`, command
+  `get_runtime_paths`; `scripts/gop-portable.sh` (deteksi OS/arch, data di USB, sync + pengingat
+  safe-eject, tanpa service/autostart).
+- **Universal Setup**: `scripts/gop-setup.py` dengan verifikasi signature OpenSSL SHA-256,
+  konfirmasi eksplisit, verifikasi checksum, install atomik tanpa sudo, dan `--uninstall`.
+- **Packaging**: bundling `.deb` (`bun run tauri build --bundles deb`) menghasilkan
+  `GOP_0.1.0_amd64.deb` (1.82 MiB); isi paket diverifikasi dan binary di dalamnya diuji start.
+  Bundling AppImage lewat `scripts/build-appimage.sh` menghasilkan `GOP_0.1.0_amd64.AppImage`
+  (109.40 MiB) dan lolos smoke test direct + extract-and-run.
+- **Dokumentasi**: README, arsitektur, ADR 0001–0003, compatibility matrix, testing evidence,
+  release checklist, changelog.
+
+### Security
+
+- Tidak ada arbitrary shell dari UI; semua eksekusi utilitas memakai argumen tetap, tanpa shell,
+  dengan `timeout`; host tervalidasi menolak awalan `-` dan karakter berbahaya.
+- Cleanup memerlukan `confirm=true`, memvalidasi canonical path, menolak `/`.
+- Tidak ada telemetri, akun, secret, atau koneksi jaringan dari aplikasi.
+- Bootstrapper menolak URL non-HTTPS (kecuali loopback untuk uji lokal) dan tidak membawa kunci
+  rilis.
+
+### Known limitations
+
+- Hanya Linux x86_64 yang diuji; Windows/macOS `Unsupported`.
+- Katalog driver online, instalasi driver, update bertanda tangan, lisensi, dan backend REST belum
+  diimplementasikan (Phase 10–11, 14).
+- Plugin tidak dapat diaktifkan tanpa signature verification.
+- Artefak `.deb` dan AppImage belum ditandatangani; distribusi mencakup binary `--no-bundle`,
+  `.deb`, AppImage (via `scripts/build-appimage.sh`), script portable, dan bootstrapper referensi.
+- Instalasi sistem via `dpkg -i` belum dijalankan (butuh root).
+- SQLite belum digunakan; belum ada riwayat instalasi driver/update.
