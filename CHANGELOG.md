@@ -3,6 +3,24 @@
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versi mengikuti
 `Cargo.toml` workspace dan `apps/desktop/package.json`.
 
+## [Unreleased] — Visual Keyboard & Screen Test UI
+
+### Added / Changed
+
+- **Keyboard test bergaya web keyboard tester** (`src/lib/components/KeyboardTest.svelte`):
+  layout virtual ~87 tombol (fungsi, angka, QWERTY, modifier, panah) dengan 3 state visual —
+  *untested* (netral), *tested* (tint sage setelah pernah ditekan), dan *pressed* (menyala penuh
+  saat tombol fisik ditahan). Event memakai `event.code` sehingga layout non-QWERTY tetap
+  terdeteksi benar; status + kode tombol terakhir tampil, hitungan `tested / total`, legenda,
+  dan tombol Reset. `Tab` dan panah dicegah default agar fokus tidak kabur saat pengujian.
+- **Screen test UI** (`TestLabView.svelte`): 9 pola layar — White, Black, Gray 50%, Red, Green,
+  Blue, Grid, Checker, Gradient — dengan thumbnail swatch, keterangan fungsi tiap pola, dan
+  overlay full-screen (dialog ARIA) berisi kontrol `← Prev`, `Next →`, `Close · Esc`, indeks
+  pola, serta shortcut keyboard `←/→` untuk ganti pola dan `Esc`/klik latar untuk keluar.
+  Keyboard test otomatis di-pause selama overlay layar terbuka.
+- Info display (connector, connected, enabled, jumlah mode) tetap tampil di bawah pilihan pola
+  dan kartu USB dibuat full-width agar rapi.
+
 ## [Unreleased] — Instant Tab Switching & Background IPC
 
 ### Fixed

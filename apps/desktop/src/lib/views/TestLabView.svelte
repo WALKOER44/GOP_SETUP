@@ -1,31 +1,103 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
-  import { Camera, Keyboard, Mic, Monitor, Play, Square, Volume2 } from '@lucide/svelte';
+  import { Camera, Mic, Monitor, Play, Square, Volume2 } from '@lucide/svelte';
 
   import { asMessage, fetchHardwareSnapshot, isTauriRuntime } from '../api';
+  import KeyboardTest from '../components/KeyboardTest.svelte';
   import { LIVE_INTERVALS, startPolling } from '../poll';
   import type { HardwareSnapshot } from '../types';
 
   let snapshot = $state<HardwareSnapshot | null>(null);
   let loadError = $state<string | null>(null);
 
-  // Keyboard test
-  let lastKey = $state<string | null>(null);
-  let pressedCount = $state(0);
-  let seenKeys = $state<string[]>([]);
+  // Display test
+  type ScreenPattern =
+    'white' | 'black' | 'gray' | 'red' | 'green' | 'blue' | 'grid' | 'checker' | 'gradient';
 
-  function onKeyDown(event: KeyboardEvent): void {
-    const label = event.key === ' ' ? 'Space' : event.key;
-    lastKey = label;
-    if (!seenKeys.includes(label)) {
-      seenKeys = [...seenKeys, label];
-      pressedCount += 1;
-    }
-    if (event.key === 'Tab') event.preventDefault();
+  interface ScreenPatternDef {
+    id: ScreenPattern;
+    label: string;
+    hint: string;
+    swatch: string;
   }
 
-  // Display test
-  let pattern = $state<'white' | 'red' | 'green' | 'blue' | 'black' | 'grid' | null>(null);
+  const screenPatterns: ScreenPatternDef[] = [
+    { id: 'white', label: 'White', hint: 'dead pixels', swatch: 'background:#ffffff' },
+    { id: 'black', label: 'Black', hint: 'backlight bleed', swatch: 'background:#000000' },
+    { id: 'gray', label: 'Gray 50%', hint: 'uniformity', swatch: 'background:#808080' },
+    { id: 'red', label: 'Red', hint: 'stuck pixels', swatch: 'background:#ff0000' },
+    { id: 'green', label: 'Green', hint: 'stuck pixels', swatch: 'background:#00ff00' },
+    { id: 'blue', label: 'Blue', hint: 'stuck pixels', swatch: 'background:#0000ff' },
+    {
+      id: 'grid',
+      label: 'Grid',
+      hint: 'geometry / scaling',
+      swatch:
+        'background-color:#ffffff;background-image:linear-gradient(#000 1px, transparent 1px),linear-gradient(90deg, #000 1px, transparent 1px);background-size:8px 8px;',
+    },
+    {
+      id: 'checker',
+      label: 'Checker',
+      hint: 'sharpness',
+      swatch:
+        'background:conic-gradient(#000 25%, #fff 0 50%, #000 0 75%, #fff 0) 0 0 / 12px 12px;',
+    },
+    {
+      id: 'gradient',
+      label: 'Gradient',
+      hint: 'color banding',
+      swatch: 'background:linear-gradient(90deg, #000, #fff)',
+    },
+  ];
+
+  let pattern = $state<ScreenPattern | null>(null);
+  let activePattern = $derived(
+    pattern ? (screenPatterns.find((item) => item.id === pattern) ?? null) : null,
+  );
+
+  function patternStyle(id: ScreenPattern): string {
+    switch (id) {
+      case 'white':
+        return 'background:#ffffff';
+      case 'black':
+        return 'background:#000000';
+      case 'gray':
+        return 'background:#808080';
+      case 'red':
+        return 'background:#ff0000';
+      case 'green':
+        return 'background:#00ff00';
+      case 'blue':
+        return 'background:#0000ff';
+      case 'grid':
+        return 'background-color:#ffffff;background-image:linear-gradient(#000 1px, transparent 1px),linear-gradient(90deg, #000 1px, transparent 1px);background-size:40px 40px;';
+      case 'checker':
+        return 'background:conic-gradient(#000 25%, #fff 0 50%, #000 0 75%, #fff 0);background-size:60px 60px;';
+      case 'gradient':
+        return 'background:linear-gradient(90deg, #000000, #ffffff);';
+    }
+  }
+
+  function stepPattern(delta: number): void {
+    if (!pattern) return;
+    const index = screenPatterns.findIndex((item) => item.id === pattern);
+    const nextIndex = (index + delta + screenPatterns.length) % screenPatterns.length;
+    pattern = screenPatterns[nextIndex].id;
+  }
+
+  function onWindowKeyDown(event: KeyboardEvent): void {
+    if (!pattern) return;
+    if (event.key === 'Escape') {
+      pattern = null;
+      event.preventDefault();
+    } else if (event.key === 'ArrowRight') {
+      stepPattern(1);
+      event.preventDefault();
+    } else if (event.key === 'ArrowLeft') {
+      stepPattern(-1);
+      event.preventDefault();
+    }
+  }
 
   // Audio tone
   let audioCtx: AudioContext | null = null;
@@ -162,7 +234,7 @@
   onDestroy(() => stopAll());
 </script>
 
-<svelte:window onkeydown={onKeyDown} />
+<svelte:window onkeydown={onWindowKeyDown} />
 
 <div class="space-y-5">
   <div class="flex flex-wrap items-start justify-between gap-3">
@@ -183,85 +255,104 @@
     </div>
   {/if}
 
-  {#if pattern}
+  {#if pattern && activePattern}
     <div
-      class="fixed inset-0 z-50 flex cursor-pointer items-center justify-center"
-      role="button"
-      tabindex="0"
-      onclick={() => (pattern = null)}
-      onkeydown={(event) => {
-        if (event.key === 'Escape') pattern = null;
-      }}
-      style={pattern === 'grid'
-        ? 'background-image: linear-gradient(#000 1px, transparent 1px), linear-gradient(90deg, #000 1px, transparent 1px); background-size: 40px 40px; background-color: #fff;'
-        : pattern === 'white'
-          ? 'background:#fff'
-          : pattern === 'red'
-            ? 'background:#ff0000'
-            : pattern === 'green'
-              ? 'background:#00ff00'
-              : pattern === 'blue'
-                ? 'background:#0000ff'
-                : 'background:#000'}
+      class="fixed inset-0 z-50 flex flex-col"
+      style={patternStyle(pattern)}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Display test pattern: ${activePattern.label}`}
     >
-      <p class="rounded-lg bg-black/70 px-3 py-1.5 text-xs text-white">
-        {pattern} pattern · click anywhere or press Esc to close
+      <div class="pointer-events-none flex justify-center p-4">
+        <div
+          class="border-border bg-surface text-fg shadow-brutal pointer-events-auto flex flex-wrap items-center justify-center gap-2 border-2 px-3 py-2"
+        >
+          <span class="font-mono text-[10px] font-semibold tracking-wider uppercase">
+            {activePattern.label} · {activePattern.hint}
+          </span>
+          <span class="text-fg-muted font-mono text-[10px]">
+            {screenPatterns.findIndex((item) => item.id === pattern) + 1}/{screenPatterns.length}
+          </span>
+          <button type="button" class="gop-btn px-2.5 py-1 text-xs" onclick={() => stepPattern(-1)}>
+            ← Prev
+          </button>
+          <button type="button" class="gop-btn px-2.5 py-1 text-xs" onclick={() => stepPattern(1)}>
+            Next →
+          </button>
+          <button
+            type="button"
+            class="gop-btn-primary px-2.5 py-1 text-xs"
+            onclick={() => (pattern = null)}
+          >
+            Close · Esc
+          </button>
+        </div>
+      </div>
+      <button
+        type="button"
+        class="w-full flex-1 cursor-pointer"
+        aria-label="Close pattern test"
+        onclick={() => (pattern = null)}
+      ></button>
+      <p class="pointer-events-none pb-3 text-center font-mono text-[10px] tracking-wide uppercase">
+        <span class="border-border bg-surface text-fg border-2 px-2 py-1">
+          ←/→ switch pattern · Esc close
+        </span>
       </p>
     </div>
   {/if}
 
-  <div class="grid gap-4 lg:grid-cols-2">
-    <section class="gop-card">
-      <div class="flex items-center gap-2">
-        <Keyboard size={16} class="text-fg-muted" />
-        <h3 class="gop-section-title">Keyboard</h3>
-      </div>
-      <p class="text-fg-muted mt-1 text-xs">Press keys to confirm input events reach the app.</p>
-      <div class="mt-3 flex flex-wrap items-center gap-3">
-        <span
-          class="border-border bg-surface-muted rounded-lg border px-3 py-1.5 font-mono text-sm"
-        >
-          Last key: {lastKey ?? 'None yet'}
-        </span>
-        <span class="text-fg-muted text-xs">{pressedCount} distinct keys seen</span>
-        <button
-          type="button"
-          class="gop-btn text-xs"
-          onclick={() => {
-            lastKey = null;
-            seenKeys = [];
-            pressedCount = 0;
-          }}
-        >
-          Reset
-        </button>
-      </div>
-      {#if seenKeys.length}
-        <p class="text-fg-muted mt-2 font-mono text-[11px] break-words">{seenKeys.join(' · ')}</p>
-      {/if}
-    </section>
+  <KeyboardTest disabled={pattern !== null} />
 
-    <section class="gop-card">
+  <div class="grid gap-4 lg:grid-cols-2">
+    <section class="gop-card lg:col-span-2">
       <div class="flex items-center gap-2">
         <Monitor size={16} class="text-fg-muted" />
-        <h3 class="gop-section-title">Display patterns</h3>
+        <h3 class="gop-section-title">Screen test</h3>
       </div>
       <p class="text-fg-muted mt-1 text-xs">
-        Full-screen solid colors and grid for checking dead pixels, uniformity, and geometry.
+        Open a full-screen pattern to check dead or stuck pixels, backlight bleed, uniformity, color
+        banding, and geometry. Use ←/→ to switch patterns and Esc or click the background to exit.
       </p>
-      <div class="mt-3 flex flex-wrap gap-2">
-        {#each ['white', 'red', 'green', 'blue', 'black', 'grid'] as const as color (color)}
-          <button type="button" class="gop-btn text-xs" onclick={() => (pattern = color)}>
-            {color}
+      <div class="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">
+        {#each screenPatterns as item (item.id)}
+          <button
+            type="button"
+            class="border-border bg-surface hover:bg-surface-muted shadow-brutal-sm flex flex-col overflow-hidden border-2 text-left transition-all active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+            onclick={() => (pattern = item.id)}
+          >
+            <span
+              class="border-border block h-10 w-full border-b-2"
+              style={item.swatch}
+              aria-hidden="true"
+            ></span>
+            <span class="px-2 py-1.5">
+              <span class="text-fg block font-mono text-[10px] font-semibold uppercase">
+                {item.label}
+              </span>
+              <span class="text-fg-muted block truncate text-[10px]">{item.hint}</span>
+            </span>
           </button>
         {/each}
       </div>
       {#if snapshot}
-        <p class="text-fg-muted mt-2 text-xs">
-          Connected displays: {snapshot.displays.length
-            ? snapshot.displays.map((d) => d.connector).join(', ')
-            : 'Unavailable'}
-        </p>
+        <div class="text-fg-muted mt-3 space-y-1 text-xs">
+          {#if snapshot.displays.length}
+            {#each snapshot.displays as display (display.connector)}
+              <p class="font-mono text-[11px]">
+                {display.connector} · {display.connected ? 'connected' : 'disconnected'}
+                {#if display.enabled !== null}
+                  · {display.enabled ? 'enabled' : 'disabled'}
+                {/if}
+                {#if display.modes.length}
+                  · {display.modes.length} mode(s)
+                {/if}
+              </p>
+            {/each}
+          {:else}
+            <p>Connected displays: Unavailable</p>
+          {/if}
+        </div>
       {/if}
     </section>
 
@@ -365,7 +456,7 @@
     </section>
 
     {#if snapshot}
-      <section class="gop-card">
+      <section class="gop-card lg:col-span-2">
         <h3 class="gop-section-title">USB devices</h3>
         {#if snapshot.usb.length}
           <table class="gop-table mt-3">
