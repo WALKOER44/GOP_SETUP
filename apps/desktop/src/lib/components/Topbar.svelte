@@ -5,11 +5,12 @@
     title: string;
     group: string;
     theme: 'light' | 'dark';
+    menuOpen: boolean;
     onToggleTheme: () => void;
     onOpenMenu: () => void;
   }
 
-  let { title, group, theme, onToggleTheme, onOpenMenu }: Props = $props();
+  let { title, group, theme, menuOpen, onToggleTheme, onOpenMenu }: Props = $props();
 </script>
 
 <header
@@ -20,6 +21,8 @@
       type="button"
       class="border-border bg-surface text-fg-muted hover:text-fg inline-flex size-9 shrink-0 items-center justify-center rounded-lg border transition-colors lg:hidden"
       aria-label="Open navigation"
+      aria-controls="gop-sidebar"
+      aria-expanded={menuOpen}
       onclick={onOpenMenu}
     >
       <Menu size={18} />

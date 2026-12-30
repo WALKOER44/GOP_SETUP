@@ -3,6 +3,18 @@
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versi mengikuti
 `Cargo.toml` workspace dan `apps/desktop/package.json`.
 
+## [Unreleased] — Storage Space Treemap & Accessibility
+
+### Added
+
+- **Storage Space Treemap**: visualisasi treemap SVG proporsional di Storage → Space Analyzer.
+  Layout binary squarified (`src/lib/treemap.ts`) mengisi seluruh area tanpa overlap dan
+  mengabaikan nilai non-positif; komponen `Treemap.svelte` menampilkan label adaptif, tooltip
+  path + ukuran, dan legend aksesibel (maks 12 folder terbesar per level).
+- **Aksesibilitas keyboard**: skip link "Skip to main content" (`#gop-main`), tombol `Escape`
+  menutup navigasi mobile, `aria-expanded`/`aria-controls` pada tombol menu, `id="gop-sidebar"`
+  pada sidebar, dan `tabindex="-1"` pada `<main>`.
+
 ## [0.1.0] — 2026-12-30
 
 Build desktop fungsional pertama (Linux x86_64). Mencakup fitur lokal Phase 1–14, referensi

@@ -80,6 +80,14 @@
   }
 </script>
 
+<svelte:window
+  onkeydown={(event) => {
+    if (event.key === 'Escape') mobileNavOpen = false;
+  }}
+/>
+
+<a class="gop-skip-link" href="#gop-main">Skip to main content</a>
+
 <div class="bg-bg text-fg flex h-screen overflow-hidden">
   <Sidebar
     {activeId}
@@ -94,11 +102,16 @@
       title={activeItem.label}
       group={activeItem.group}
       {theme}
+      menuOpen={mobileNavOpen}
       onToggleTheme={toggleTheme}
       onOpenMenu={() => (mobileNavOpen = true)}
     />
 
-    <main class="gop-scroll flex-1 overflow-y-auto px-4 py-5 sm:px-6 lg:px-8 lg:py-8">
+    <main
+      id="gop-main"
+      tabindex="-1"
+      class="gop-scroll flex-1 overflow-y-auto px-4 py-5 outline-none sm:px-6 lg:px-8 lg:py-8"
+    >
       <div class="mx-auto w-full max-w-6xl">
         {#if activeItem.id === dashboardItem.id}
           <DashboardView {appInfo} onRetry={refreshAppInfo} onNavigate={selectItem} />

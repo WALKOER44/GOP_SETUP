@@ -13,6 +13,7 @@
     scanStorage,
   } from '../api';
   import StatusBadge from '../components/StatusBadge.svelte';
+  import Treemap from '../components/Treemap.svelte';
   import { formatBytes, formatDuration, formatPercent, formatTimestamp } from '../format';
   import type { NavItem } from '../nav';
   import type {
@@ -594,6 +595,20 @@
           </details>
         {/if}
       </section>
+
+      {#if section === 'space-analyzer'}
+        <section class="gop-card">
+          <h3 class="gop-section-title">Space treemap</h3>
+          <p class="text-fg-muted mt-1 text-xs leading-relaxed">
+            Rectangle area is proportional to folder size at the scan root (largest directories, up
+            to 12 per level). Hover a tile for its full path. Files directly in the root are counted
+            in totals but are not drawn as tiles.
+          </p>
+          <div class="mt-3">
+            <Treemap nodes={scan.entries} />
+          </div>
+        </section>
+      {/if}
 
       {#if section === 'large-files'}
         <section class="gop-card">

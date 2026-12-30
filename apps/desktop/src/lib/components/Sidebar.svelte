@@ -27,6 +27,7 @@
 {/if}
 
 <aside
+  id="gop-sidebar"
   class="border-border bg-sidebar fixed inset-y-0 left-0 z-40 flex w-72 shrink-0 flex-col border-r transition-transform duration-200 ease-out lg:static lg:translate-x-0 {open
     ? 'translate-x-0'
     : '-translate-x-full'}"

@@ -143,6 +143,28 @@
   .gop-kv dd {
     @apply text-fg mt-0.5 font-mono text-sm break-words;
   }
+
+  .gop-skip-link {
+    position: fixed;
+    top: 0.75rem;
+    left: 0.75rem;
+    z-index: 50;
+    padding: 0.5rem 0.875rem;
+    border: 1px solid var(--gop-border);
+    border-radius: 0.5rem;
+    background: var(--gop-accent);
+    color: #fff;
+    font-size: 0.875rem;
+    font-weight: 600;
+    transform: translateY(-200%);
+    transition: transform 0.15s ease;
+  }
+
+  .gop-skip-link:focus {
+    transform: translateY(0);
+    outline: 2px solid var(--gop-fg);
+    outline-offset: 2px;
+  }
 }
 
 @layer utilities {
