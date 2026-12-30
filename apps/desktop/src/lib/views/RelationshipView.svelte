@@ -2,23 +2,27 @@
   import { onMount } from 'svelte';
   import { asMessage, fetchHardwareSnapshot, isTauriRuntime } from '../api';
   import StatusBadge from '../components/StatusBadge.svelte';
+  import { LIVE_INTERVALS, startPolling } from '../poll';
   import { formatBytes } from '../format';
   import type { HardwareSnapshot } from '../types';
 
   let snapshot = $state<HardwareSnapshot | null>(null);
   let error = $state<string | null>(null);
 
-  onMount(async () => {
+  async function load(): Promise<void> {
     if (!isTauriRuntime()) {
       error = 'Launch the GOP desktop shell to build the relationship map.';
       return;
     }
     try {
       snapshot = await fetchHardwareSnapshot();
+      error = null;
     } catch (err) {
-      error = asMessage(err);
+      if (!snapshot) error = asMessage(err);
     }
-  });
+  }
+
+  onMount(() => startPolling(load, LIVE_INTERVALS.normal));
 
   let memoryPercent = $derived(
     snapshot && snapshot.memory.total_bytes > 0

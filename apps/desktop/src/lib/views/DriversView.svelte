@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import { Info, RefreshCw } from '@lucide/svelte';
 
   import { asMessage, isTauriRuntime, scanDrivers } from '../api';
+  import { LIVE_INTERVALS, startPolling } from '../poll';
   import StatusBadge from '../components/StatusBadge.svelte';
   import type { NavItem } from '../nav';
   import type { DriverScan } from '../types';
@@ -19,24 +19,28 @@
   let error = $state<string | null>(null);
   let filter = $state('');
 
-  async function load(): Promise<void> {
+  async function load(silent = false): Promise<void> {
     if (!isTauriRuntime()) {
       error = 'Launch the GOP desktop shell to inventory devices and drivers.';
       return;
     }
-    loading = true;
-    error = null;
+    if (!silent) {
+      loading = true;
+      error = null;
+    }
     try {
       scan = await scanDrivers();
+      error = null;
     } catch (err) {
-      error = asMessage(err);
+      if (!silent || !scan) error = asMessage(err);
     } finally {
-      loading = false;
+      if (!silent) loading = false;
     }
   }
 
-  onMount(() => {
-    if (section !== 'driver-history') void load();
+  $effect(() => {
+    if (section === 'driver-history') return;
+    return startPolling(() => load(scan !== null), LIVE_INTERVALS.slow);
   });
 
   let filtered = $derived.by(() => {

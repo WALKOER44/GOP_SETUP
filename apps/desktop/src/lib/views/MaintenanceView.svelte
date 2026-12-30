@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import { Activity, Network, RefreshCw, ServerCog, Stethoscope, Wrench } from '@lucide/svelte';
 
   import {
@@ -14,6 +13,7 @@
     traceHost,
   } from '../api';
   import StatusBadge from '../components/StatusBadge.svelte';
+  import { LIVE_INTERVALS, startPolling } from '../poll';
   import { formatTimestamp } from '../format';
   import type { NavItem } from '../nav';
   import type {
@@ -38,19 +38,22 @@
   let appFilter = $state('');
   let appSource = $state('all');
 
-  async function loadApps(): Promise<void> {
+  async function loadApps(silent = false): Promise<void> {
     if (!isTauriRuntime()) {
       appsError = 'Launch the GOP desktop shell to list installed applications.';
       return;
     }
-    appsLoading = true;
-    appsError = null;
+    if (!silent) {
+      appsLoading = true;
+      appsError = null;
+    }
     try {
       apps = await listApps();
+      appsError = null;
     } catch (err) {
-      appsError = asMessage(err);
+      if (!silent || !apps) appsError = asMessage(err);
     } finally {
-      appsLoading = false;
+      if (!silent) appsLoading = false;
     }
   }
 
@@ -78,20 +81,23 @@
   let netError = $state<string | null>(null);
   let netResult = $state<NetToolResult | null>(null);
 
-  async function loadNetwork(): Promise<void> {
+  async function loadNetwork(silent = false): Promise<void> {
     if (!isTauriRuntime()) {
       networkError = 'Launch the GOP desktop shell to read network interfaces.';
       return;
     }
-    networkLoading = true;
-    networkError = null;
+    if (!silent) {
+      networkLoading = true;
+      networkError = null;
+    }
     try {
       const snapshot = await fetchHardwareSnapshot();
       network = snapshot.network;
+      networkError = null;
     } catch (err) {
-      networkError = asMessage(err);
+      if (!silent || !network) networkError = asMessage(err);
     } finally {
-      networkLoading = false;
+      if (!silent) networkLoading = false;
     }
   }
 
@@ -120,19 +126,22 @@
   let reportLoading = $state(false);
   let reportError = $state<string | null>(null);
 
-  async function runDiagnose(): Promise<void> {
+  async function runDiagnose(silent = false): Promise<void> {
     if (!isTauriRuntime()) {
       reportError = 'Launch the GOP desktop shell to analyze this machine.';
       return;
     }
-    reportLoading = true;
-    reportError = null;
+    if (!silent) {
+      reportLoading = true;
+      reportError = null;
+    }
     try {
       report = await diagnose();
+      reportError = null;
     } catch (err) {
-      reportError = asMessage(err);
+      if (!silent || !report) reportError = asMessage(err);
     } finally {
-      reportLoading = false;
+      if (!silent) reportLoading = false;
     }
   }
 
@@ -141,27 +150,38 @@
   let rescueLoading = $state(false);
   let rescueError = $state<string | null>(null);
 
-  async function loadRescue(): Promise<void> {
+  async function loadRescue(silent = false): Promise<void> {
     if (!isTauriRuntime()) {
       rescueError = 'Launch the GOP desktop shell to inspect the rescue state.';
       return;
     }
-    rescueLoading = true;
-    rescueError = null;
+    if (!silent) {
+      rescueLoading = true;
+      rescueError = null;
+    }
     try {
       rescue = await fetchRescueStatus();
+      rescueError = null;
     } catch (err) {
-      rescueError = asMessage(err);
+      if (!silent || !rescue) rescueError = asMessage(err);
     } finally {
-      rescueLoading = false;
+      if (!silent) rescueLoading = false;
     }
   }
 
-  onMount(() => {
-    if (section === 'apps') void loadApps();
-    else if (section === 'network-lab') void loadNetwork();
-    else if (section === 'fix-center' || section === 'assistant') void runDiagnose();
-    else if (section === 'rescue-center') void loadRescue();
+  $effect(() => {
+    if (section === 'apps') {
+      return startPolling(() => loadApps(apps !== null), LIVE_INTERVALS.relaxed);
+    }
+    if (section === 'network-lab') {
+      return startPolling(() => loadNetwork(network !== null), LIVE_INTERVALS.normal);
+    }
+    if (section === 'fix-center' || section === 'assistant') {
+      return startPolling(() => runDiagnose(report !== null), LIVE_INTERVALS.slow);
+    }
+    if (section === 'rescue-center') {
+      return startPolling(() => loadRescue(rescue !== null), LIVE_INTERVALS.slow);
+    }
   });
 
   function severityStatus(severity: string): string {

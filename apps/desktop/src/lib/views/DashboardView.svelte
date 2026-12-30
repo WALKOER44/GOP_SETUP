@@ -19,6 +19,7 @@
     isTauriRuntime,
   } from '../api';
   import StatusBadge from '../components/StatusBadge.svelte';
+  import { LIVE_INTERVALS, startPolling } from '../poll';
   import { formatBytes, formatMhz, formatPercent, formatRate, formatUptime } from '../format';
   import type { HardwareSnapshot, PerformanceSnapshot, SystemInfo } from '../types';
 
@@ -36,22 +37,25 @@
   let loading = $state(true);
   let error = $state<string | null>(null);
 
-  async function loadStatic(): Promise<void> {
+  async function loadStatic(silent = false): Promise<void> {
     if (!isTauriRuntime()) {
       loading = false;
       error = 'Browser preview: launch the GOP desktop shell to read OS and hardware data.';
       return;
     }
-    loading = true;
-    error = null;
+    if (!silent) {
+      loading = true;
+      error = null;
+    }
     try {
       const [sys, hw] = await Promise.all([fetchSystemInfo(), fetchHardwareSnapshot()]);
       system = sys;
       hardware = hw;
+      error = null;
     } catch (err) {
-      error = asMessage(err);
+      if (!silent || !system || !hardware) error = asMessage(err);
     } finally {
-      loading = false;
+      if (!silent) loading = false;
     }
   }
 
@@ -66,9 +70,15 @@
 
   onMount(() => {
     void loadStatic();
-    void pollPerformance();
-    const timer = window.setInterval(() => void pollPerformance(), 2000);
-    return () => window.clearInterval(timer);
+    if (!isTauriRuntime()) return;
+    const stopPerf = startPolling(() => pollPerformance(), LIVE_INTERVALS.fast);
+    const stopStatic = startPolling(() => loadStatic(true), LIVE_INTERVALS.normal, {
+      immediate: false,
+    });
+    return () => {
+      stopPerf();
+      stopStatic();
+    };
   });
 
   let cpuShort = $derived(

@@ -3,6 +3,7 @@
   import { Camera, Keyboard, Mic, Monitor, Play, Square, Volume2 } from '@lucide/svelte';
 
   import { asMessage, fetchHardwareSnapshot, isTauriRuntime } from '../api';
+  import { LIVE_INTERVALS, startPolling } from '../poll';
   import type { HardwareSnapshot } from '../types';
 
   let snapshot = $state<HardwareSnapshot | null>(null);
@@ -148,9 +149,14 @@
       loadError = 'Launch the GOP desktop shell to read display and peripheral inventories.';
       return;
     }
-    fetchHardwareSnapshot()
-      .then((value) => (snapshot = value))
-      .catch((err) => (loadError = asMessage(err)));
+    return startPolling(async () => {
+      try {
+        snapshot = await fetchHardwareSnapshot();
+        loadError = null;
+      } catch (err) {
+        if (!snapshot) loadError = asMessage(err);
+      }
+    }, LIVE_INTERVALS.normal);
   });
 
   onDestroy(() => stopAll());

@@ -3,6 +3,19 @@
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versi mengikuti
 `Cargo.toml` workspace dan `apps/desktop/package.json`.
 
+## [Unreleased] — Realtime Auto-Refresh
+
+### Added
+
+- **Realtime auto-refresh di semua view**: helper `startPolling` (`src/lib/poll.ts`) melakukan
+  polling self-scheduling tanpa tumpang tindih, pause saat window hidden, dan refresh langsung
+  saat window kembali aktif. Kadensi: performance 1.5 dtk; hardware/dashboard/relationship/
+  storage overview/network interfaces/test lab 3 dtk; drivers/fix center/rescue/plugins 6 dtk;
+  security audit/app manager/updates/settings 10 dtk; cleanup candidates 15 dtk saat sudah scan.
+- **Badge "Realtime"** di Topbar dengan indikator pulse yang menjelaskan data halaman diperbarui
+  otomatis.
+- Refresh manual tetap tersedia di tiap view; spinner hanya muncul untuk aksi manual/awal.
+
 ## [Unreleased] — Storage Space Treemap & Accessibility
 
 ### Added

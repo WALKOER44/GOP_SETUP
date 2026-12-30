@@ -15,6 +15,7 @@
   import StatusBadge from '../components/StatusBadge.svelte';
   import Treemap from '../components/Treemap.svelte';
   import { formatBytes, formatDuration, formatPercent, formatTimestamp } from '../format';
+  import { LIVE_INTERVALS, startPolling } from '../poll';
   import type { NavItem } from '../nav';
   import type {
     CleanupResult,
@@ -59,16 +60,50 @@
   let deleting = $state(false);
   let deleteResult = $state<CleanupResult | null>(null);
 
-  onMount(async () => {
-    if (!isTauriRuntime()) {
-      hardwareError = 'Launch the GOP desktop shell to read storage data.';
-      return;
-    }
-    try {
-      hardware = await fetchHardwareSnapshot();
-    } catch (err) {
-      hardwareError = asMessage(err);
-    }
+  onMount(() => {
+    const stopHardware = startPolling(async () => {
+      if (!isTauriRuntime()) {
+        hardwareError = 'Launch the GOP desktop shell to read storage data.';
+        return;
+      }
+      try {
+        hardware = await fetchHardwareSnapshot();
+        hardwareError = null;
+      } catch (err) {
+        if (!hardware) hardwareError = asMessage(err);
+      }
+    }, LIVE_INTERVALS.normal);
+
+    const stopCleanup = startPolling(
+      async () => {
+        if (
+          !isTauriRuntime() ||
+          section !== 'cleanup' ||
+          confirmStage ||
+          deleting ||
+          cleanupLoading ||
+          cleanup === null
+        ) {
+          return;
+        }
+        try {
+          cleanup = await scanCleanup();
+          selected = selected.filter((path) =>
+            cleanup?.candidates.some((candidate) => candidate.path === path),
+          );
+          cleanupError = null;
+        } catch {
+          // Keep the last known list; manual rescan reports errors.
+        }
+      },
+      15000,
+      { immediate: false },
+    );
+
+    return () => {
+      stopHardware();
+      stopCleanup();
+    };
   });
 
   async function runScan(): Promise<void> {

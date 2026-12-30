@@ -3,6 +3,7 @@
   import { Moon, Sun } from '@lucide/svelte';
 
   import { fetchAppInfo, fetchRuntimePaths, isTauriRuntime } from '../api';
+  import { LIVE_INTERVALS, startPolling } from '../poll';
   import type { AppInfo, RuntimePaths } from '../types';
 
   interface Props {
@@ -23,14 +24,20 @@
     } catch {
       // Keep the safe default.
     }
-    if (isTauriRuntime()) {
-      fetchAppInfo()
-        .then((value) => (info = value))
-        .catch(() => undefined);
-      fetchRuntimePaths()
-        .then((value) => (paths = value))
-        .catch(() => undefined);
-    }
+    if (!isTauriRuntime()) return;
+    const stop = startPolling(async () => {
+      try {
+        info = await fetchAppInfo();
+      } catch {
+        // Keep the previous value on transient failures.
+      }
+      try {
+        paths = await fetchRuntimePaths();
+      } catch {
+        // Keep the previous value on transient failures.
+      }
+    }, LIVE_INTERVALS.relaxed);
+    return stop;
   });
 
   function updateRedact(value: boolean): void {

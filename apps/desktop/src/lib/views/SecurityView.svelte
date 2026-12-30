@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import { FileSearch, RefreshCw, ShieldCheck } from '@lucide/svelte';
 
   import { analyzeFile, asMessage, isTauriRuntime, runSecurityAudit } from '../api';
   import StatusBadge from '../components/StatusBadge.svelte';
+  import { LIVE_INTERVALS, startPolling } from '../poll';
   import { formatBytes, formatTimestamp } from '../format';
   import type { FileAnalysis, SecurityAudit } from '../types';
 
@@ -22,19 +22,22 @@
   let fileAnalysis = $state<FileAnalysis | null>(null);
   let fileError = $state<string | null>(null);
 
-  async function loadAudit(): Promise<void> {
+  async function loadAudit(silent = false): Promise<void> {
     if (!isTauriRuntime()) {
       error = 'Launch the GOP desktop shell to run the local security audit.';
       return;
     }
-    loading = true;
-    error = null;
+    if (!silent) {
+      loading = true;
+      error = null;
+    }
     try {
       audit = await runSecurityAudit();
+      error = null;
     } catch (err) {
-      error = asMessage(err);
+      if (!silent || !audit) error = asMessage(err);
     } finally {
-      loading = false;
+      if (!silent) loading = false;
     }
   }
 
@@ -54,7 +57,7 @@
     }
   }
 
-  onMount(() => void loadAudit());
+  $effect(() => startPolling(() => loadAudit(audit !== null), LIVE_INTERVALS.relaxed));
 
   let okCount = $derived(audit?.checks.filter((check) => check.status === 'ok').length ?? 0);
 </script>

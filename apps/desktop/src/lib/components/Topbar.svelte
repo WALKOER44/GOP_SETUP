@@ -35,9 +35,20 @@
 
   <div class="flex shrink-0 items-center gap-2">
     <span
-      class="border-border bg-surface text-fg-muted hidden items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium sm:inline-flex"
+      class="border-accent/25 bg-accent-soft text-accent inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium"
+      title="Data pada halaman ini diperbarui otomatis secara berkala"
     >
-      <span class="bg-accent size-1.5 rounded-full" aria-hidden="true"></span>
+      <span class="relative flex size-1.5" aria-hidden="true">
+        <span
+          class="bg-accent absolute inline-flex h-full w-full rounded-full opacity-60 motion-safe:animate-ping"
+        ></span>
+        <span class="bg-accent relative inline-flex size-1.5 rounded-full"></span>
+      </span>
+      Realtime
+    </span>
+    <span
+      class="border-border bg-surface text-fg-muted hidden items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium lg:inline-flex"
+    >
       PRD v1.6 · Local desktop
     </span>
     <button

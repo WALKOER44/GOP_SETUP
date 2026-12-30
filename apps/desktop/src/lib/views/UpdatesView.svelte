@@ -1,32 +1,35 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import { RefreshCw } from '@lucide/svelte';
 
   import { asMessage, fetchUpdateStatus, isTauriRuntime } from '../api';
   import StatusBadge from '../components/StatusBadge.svelte';
+  import { LIVE_INTERVALS, startPolling } from '../poll';
   import type { UpdateStatus } from '../types';
 
   let status = $state<UpdateStatus | null>(null);
   let loading = $state(false);
   let error = $state<string | null>(null);
 
-  async function load(): Promise<void> {
+  async function load(silent = false): Promise<void> {
     if (!isTauriRuntime()) {
       error = 'Launch the GOP desktop shell to read local update status.';
       return;
     }
-    loading = true;
-    error = null;
+    if (!silent) {
+      loading = true;
+      error = null;
+    }
     try {
       status = await fetchUpdateStatus();
+      error = null;
     } catch (err) {
-      error = asMessage(err);
+      if (!silent || !status) error = asMessage(err);
     } finally {
-      loading = false;
+      if (!silent) loading = false;
     }
   }
 
-  onMount(() => void load());
+  $effect(() => startPolling(() => load(status !== null), LIVE_INTERVALS.relaxed));
 </script>
 
 <div class="space-y-5">

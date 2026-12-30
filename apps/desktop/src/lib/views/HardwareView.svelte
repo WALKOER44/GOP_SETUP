@@ -4,6 +4,7 @@
 
   import { asMessage, fetchHardwareSnapshot, isTauriRuntime } from '../api';
   import StatusBadge from '../components/StatusBadge.svelte';
+  import { LIVE_INTERVALS, startPolling } from '../poll';
   import {
     formatBytes,
     formatMhz,
@@ -25,24 +26,27 @@
   let loading = $state(true);
   let error = $state<string | null>(null);
 
-  async function load(): Promise<void> {
+  async function load(silent = false): Promise<void> {
     if (!isTauriRuntime()) {
       loading = false;
       error = 'Launch the GOP desktop shell to read hardware data.';
       return;
     }
-    loading = true;
-    error = null;
+    if (!silent) {
+      loading = true;
+      error = null;
+    }
     try {
       snapshot = await fetchHardwareSnapshot();
+      error = null;
     } catch (err) {
-      error = asMessage(err);
+      if (!silent || !snapshot) error = asMessage(err);
     } finally {
-      loading = false;
+      if (!silent) loading = false;
     }
   }
 
-  onMount(() => void load());
+  onMount(() => startPolling(() => load(snapshot !== null), LIVE_INTERVALS.normal));
 
   let section = $derived(item.id);
 </script>
