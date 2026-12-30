@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Menu, Moon, Sun } from '@lucide/svelte';
+  import { Menu, Moon, Search, Sun } from '@lucide/svelte';
 
   interface Props {
     title: string;
@@ -8,9 +8,10 @@
     menuOpen: boolean;
     onToggleTheme: () => void;
     onOpenMenu: () => void;
+    onOpenPalette: () => void;
   }
 
-  let { title, group, theme, menuOpen, onToggleTheme, onOpenMenu }: Props = $props();
+  let { title, group, theme, menuOpen, onToggleTheme, onOpenMenu, onOpenPalette }: Props = $props();
 </script>
 
 <header
@@ -36,6 +37,19 @@
   </div>
 
   <div class="flex shrink-0 items-center gap-2">
+    <button
+      type="button"
+      class="border-border bg-surface text-fg-muted hover:bg-surface-muted hover:text-fg shadow-brutal-sm inline-flex items-center gap-1.5 border-2 px-2.5 py-1.5 font-mono text-[10px] transition-colors"
+      aria-label="Search pages"
+      title="Search pages (Ctrl+K)"
+      onclick={onOpenPalette}
+    >
+      <Search size={13} />
+      <span class="hidden sm:inline">Search</span>
+      <kbd class="border-border bg-surface-muted hidden border px-1 text-[9px] md:inline">
+        Ctrl K
+      </kbd>
+    </button>
     <span
       class="border-border bg-accent-soft text-fg shadow-brutal-sm inline-flex items-center gap-1.5 border-2 px-3 py-1.5 font-mono text-[10px] font-semibold tracking-wider uppercase"
       title="Data pada halaman ini diperbarui otomatis secara berkala"

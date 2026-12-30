@@ -3,6 +3,22 @@
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versi mengikuti
 `Cargo.toml` workspace dan `apps/desktop/package.json`.
 
+## [Unreleased] — Command Palette, Session Restore & Launcher WM Fix
+
+### Added / Changed
+
+- **Command Palette** (`CommandPalette.svelte`): pencarian halaman instan via `Ctrl+K` /
+  `Cmd+K` atau tombol **Search** di Topbar. Navigasi `↑`/`↓`, `Enter` buka, `Esc` tutup;
+  mencocokkan nama halaman, sub-tab, section, dan deskripsi. Tanpa dependency baru — daftar
+  halaman di-index sekali saat load.
+- **Session restore**: halaman aktif dan sub-tab terakhir per section disimpan di
+  `localStorage` (`gop.nav.active`, `gop.nav.tabs`) dan dipulihkan saat app dibuka lagi,
+  dengan validasi id agar nilai lama/rusak kembali aman ke Dashboard.
+- **Launcher WM fix**: `StartupWMClass=gop` di `scripts/install-desktop.sh` mengikuti class
+  window aktual di Hyprland, sehingga dock/taskbar mencocokkan jendela GOP dengan benar.
+- **Cleanup**: hapus komponen `NavItemButton.svelte` yang sudah tidak terpakai setelah sidebar
+  dipecah menjadi section + sub-tab.
+
 ## [Unreleased] — Smooth & Lightweight Runtime Pass
 
 ### Changed / Optimization

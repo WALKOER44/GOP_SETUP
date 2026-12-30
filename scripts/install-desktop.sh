@@ -40,7 +40,7 @@ Terminal=false
 Categories=System;Monitor;
 Keywords=pc;hardware;diagnostics;system;monitor;storage;keyboard;screen;test;performance;
 StartupNotify=true
-StartupWMClass=gop-desktop
+StartupWMClass=gop
 EOF
 chmod 0644 "$DESKTOP"
 

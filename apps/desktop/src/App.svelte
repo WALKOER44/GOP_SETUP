@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
 
   import { fetchAppInfo, isTauriRuntime, type AppInfoState } from './lib/appInfo';
+  import CommandPalette from './lib/components/CommandPalette.svelte';
   import DynamicIsland from './lib/components/DynamicIsland.svelte';
   import Sidebar from './lib/components/Sidebar.svelte';
   import TabBar from './lib/components/TabBar.svelte';
@@ -29,17 +30,47 @@
   import UpdatesView from './lib/views/UpdatesView.svelte';
 
   const THEME_KEY = 'gop.theme';
+  const NAV_KEY = 'gop.nav.active';
+  const TABS_KEY = 'gop.nav.tabs';
 
   type Theme = 'light' | 'dark';
+
+  function readStoredActiveId(): string {
+    try {
+      if (typeof localStorage === 'undefined') return dashboardItem.id;
+      const stored = localStorage.getItem(NAV_KEY);
+      if (stored) return findNavItem(stored).id;
+    } catch {
+      // Fall back to the default page when storage is unavailable.
+    }
+    return dashboardItem.id;
+  }
+
+  function readStoredTabs(): Record<string, string> {
+    try {
+      if (typeof localStorage === 'undefined') return {};
+      const raw = localStorage.getItem(TABS_KEY);
+      if (!raw) return {};
+      const parsed: unknown = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+      const entries = Object.entries(parsed).filter(
+        (entry): entry is [string, string] => typeof entry[1] === 'string',
+      );
+      return Object.fromEntries(entries);
+    } catch {
+      return {};
+    }
+  }
 
   let theme = $state<Theme>(
     typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
       ? 'dark'
       : 'light',
   );
-  let activeId = $state<string>(dashboardItem.id);
-  let lastTabBySection = $state<Record<string, string>>({});
+  let activeId = $state<string>(readStoredActiveId());
+  let lastTabBySection = $state<Record<string, string>>(readStoredTabs());
   let mobileNavOpen = $state(false);
+  let paletteOpen = $state(false);
   let appInfo = $state<AppInfoState>({ status: 'loading' });
   let mainEl = $state<HTMLElement | null>(null);
 
@@ -62,6 +93,17 @@
     // Reset scroll position whenever the visible page changes.
     void activeId;
     mainEl?.scrollTo({ top: 0 });
+  });
+
+  $effect(() => {
+    // Persist the active page and each section's last sub-tab so reopening the
+    // app lands back where the operator left off.
+    try {
+      localStorage.setItem(NAV_KEY, activeId);
+      localStorage.setItem(TABS_KEY, JSON.stringify(lastTabBySection));
+    } catch {
+      // Storage can be unavailable; navigation still works for this session.
+    }
   });
 
   async function refreshAppInfo(): Promise<void> {
@@ -135,13 +177,21 @@
 
 <svelte:window
   onkeydown={(event) => {
-    if (event.key === 'Escape') mobileNavOpen = false;
+    if (event.key === 'Escape') {
+      mobileNavOpen = false;
+      paletteOpen = false;
+    }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      paletteOpen = !paletteOpen;
+    }
   }}
 />
 
 <a class="gop-skip-link" href="#gop-main">Skip to main content</a>
 
 <DynamicIsland />
+<CommandPalette open={paletteOpen} onClose={() => (paletteOpen = false)} onSelect={selectItem} />
 
 <div class="bg-bg text-fg flex h-screen overflow-hidden">
   <Sidebar
@@ -160,6 +210,7 @@
       menuOpen={mobileNavOpen}
       onToggleTheme={toggleTheme}
       onOpenMenu={() => (mobileNavOpen = true)}
+      onOpenPalette={() => (paletteOpen = true)}
     />
 
     <main
