@@ -3,6 +3,7 @@
 
   import { asMessage, isTauriRuntime, scanDrivers } from '../api';
   import { LIVE_INTERVALS, startPolling } from '../poll';
+  import LoadingState from '../components/LoadingState.svelte';
   import StatusBadge from '../components/StatusBadge.svelte';
   import type { NavItem } from '../nav';
   import type { DriverScan } from '../types';
@@ -98,10 +99,30 @@
     {#if !isTauriRuntime()}
       <p class="text-fg-muted text-sm">Launch the desktop shell to scan devices.</p>
     {:else if loading && !scan}
-      <p class="text-fg-muted text-sm">Reading PCI and USB devices from sysfs…</p>
+      <LoadingState
+        title="Scanning drivers"
+        steps={[
+          'Reading PCI and USB devices from sysfs…',
+          'Matching bound kernel modules…',
+          'Checking driver catalog availability…',
+        ]}
+        hint="Read-only inventory. GOP installs drivers only from a signed catalog after explicit approval."
+        skeleton
+      />
     {/if}
 
     {#if scan}
+      {#if loading}
+        <LoadingState
+          compact
+          title="Refreshing driver inventory"
+          steps={[
+            'Re-reading PCI and USB devices…',
+            'Updating bound kernel modules…',
+            'Refreshing catalog status…',
+          ]}
+        />
+      {/if}
       <section class="gop-card">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="gop-section-title">Catalog status</h3>

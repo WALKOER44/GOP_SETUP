@@ -3,6 +3,7 @@
   import { FileText, ShieldCheck } from '@lucide/svelte';
 
   import { asMessage, fetchRuntimePaths, generateReport, isTauriRuntime } from '../api';
+  import LoadingState from '../components/LoadingState.svelte';
   import { formatBytes, formatTimestamp } from '../format';
   import type { ReportResult, RuntimePaths } from '../types';
 
@@ -111,6 +112,24 @@
         Saved to {runtimePaths?.reports_dir || '~/GOP Reports/'} on this computer.
       </p>
     </div>
+
+    {#if loading}
+      <div class="mt-4">
+        <LoadingState
+          bare
+          compact
+          title="Generating report"
+          steps={[
+            'Collecting OS, hardware, and security data…',
+            redact ? 'Redacting host identifiers…' : 'Keeping host identifiers…',
+            'Writing local report file…',
+          ]}
+          hint={redact
+            ? 'Redaction is on for this report.'
+            : 'Host identifiers will be included — local use only.'}
+        />
+      </div>
+    {/if}
 
     {#if error}
       <p class="text-danger mt-3 text-sm">{error}</p>

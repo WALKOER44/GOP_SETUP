@@ -3,6 +3,7 @@
   import { Info, RefreshCw } from '@lucide/svelte';
 
   import { asMessage, fetchHardwareSnapshot, isTauriRuntime } from '../api';
+  import LoadingState from '../components/LoadingState.svelte';
   import StatusBadge from '../components/StatusBadge.svelte';
   import { LIVE_INTERVALS, startPolling } from '../poll';
   import {
@@ -64,7 +65,16 @@
   </div>
 
   {#if loading && !snapshot}
-    <p class="text-fg-muted text-sm">Reading hardware inventory from the OS interfaces…</p>
+    <LoadingState
+      title="Reading hardware inventory"
+      steps={[
+        'Querying CPU, memory, and storage interfaces…',
+        'Reading battery, sensors, and motherboard data…',
+        'Assembling hardware snapshot…',
+      ]}
+      hint="Read-only collection from OS interfaces — nothing is modified."
+      skeleton
+    />
   {:else if error && !snapshot}
     <div class="border-border bg-surface-muted/60 rounded-xl border border-dashed p-4 text-sm">
       <p class="text-fg flex items-start gap-2">
@@ -73,6 +83,13 @@
       </p>
     </div>
   {:else if snapshot}
+    {#if loading}
+      <LoadingState
+        compact
+        title="Refreshing hardware inventory"
+        steps={['Re-reading OS interfaces…', 'Updating battery and sensor data…']}
+      />
+    {/if}
     {#if section === 'cpu'}
       <section class="gop-card">
         <div class="flex flex-wrap items-center justify-between gap-2">

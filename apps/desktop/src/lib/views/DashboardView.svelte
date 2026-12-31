@@ -12,6 +12,7 @@
 
   import type { AppInfoState } from '../appInfo';
   import { asMessage, fetchHardwareSnapshot, fetchSystemInfo, isTauriRuntime } from '../api';
+  import LoadingState from '../components/LoadingState.svelte';
   import RingGauge from '../components/RingGauge.svelte';
   import StatusBadge from '../components/StatusBadge.svelte';
   import { subscribePerformance } from '../livePerf';
@@ -154,6 +155,19 @@
       {/if}
     </div>
   </section>
+
+  {#if loading && !system}
+    <LoadingState
+      title="Preparing dashboard"
+      steps={[
+        'Reading operating system and hardware data…',
+        'Starting the 2-second performance sampler…',
+        'Building live rings and summaries…',
+      ]}
+      hint="Read-only collection from local OS interfaces. No telemetry leaves this device."
+      skeleton
+    />
+  {/if}
 
   {#if error && !system}
     <section class="border-border bg-surface-muted/60 rounded-2xl border border-dashed p-5">
@@ -363,6 +377,15 @@
               {perf.sensors.temperatures.length + perf.sensors.fans.length} sensor reading(s)
             </p>
           </div>
+        </div>
+      {:else if loading}
+        <div class="mt-4">
+          <LoadingState
+            compact
+            bare
+            title="Waiting for the first performance sample"
+            steps={['Sampling CPU, memory, disk, and network counters…']}
+          />
         </div>
       {:else}
         <p class="text-fg-muted mt-4 text-sm">

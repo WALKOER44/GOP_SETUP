@@ -12,6 +12,7 @@
     resolveHost,
     traceHost,
   } from '../api';
+  import LoadingState from '../components/LoadingState.svelte';
   import StatusBadge from '../components/StatusBadge.svelte';
   import { LIVE_INTERVALS, startPolling } from '../poll';
   import { formatTimestamp } from '../format';
@@ -310,7 +311,16 @@
         {/if}
       </section>
     {:else if appsLoading}
-      <p class="text-fg-muted text-sm">Querying package managers…</p>
+      <LoadingState
+        title="Loading installed applications"
+        steps={[
+          'Querying available package managers…',
+          'Merging installed package lists…',
+          'Sorting applications by name…',
+        ]}
+        hint="Read-only queries. GOP never installs or removes packages from this screen."
+        skeleton
+      />
     {/if}
   {:else if section === 'network-lab'}
     {#if networkError}
@@ -370,7 +380,16 @@
         </dl>
       </section>
     {:else if networkLoading}
-      <p class="text-fg-muted text-sm">Reading interfaces from the OS…</p>
+      <LoadingState
+        title="Reading network interfaces"
+        steps={[
+          'Reading interfaces from the OS…',
+          'Resolving default gateway and DNS servers…',
+          'Collecting traffic counters…',
+        ]}
+        hint="Local read-only interface data."
+        skeleton
+      />
     {/if}
 
     <section class="gop-card">
@@ -494,7 +513,16 @@
       </div>
     {/if}
     {#if reportLoading && !report}
-      <p class="text-fg-muted text-sm">Collecting evidence from live system data…</p>
+      <LoadingState
+        title="Collecting system evidence"
+        steps={[
+          'Reading hardware and OS snapshots…',
+          'Running read-only diagnostic checks…',
+          'Compiling findings and suggestions…',
+        ]}
+        hint="Evidence is collected from live system data on this device only."
+        skeleton
+      />
     {/if}
     {#if report}
       <p class="text-fg-muted text-xs">
@@ -539,7 +567,12 @@
       </div>
     {/if}
     {#if rescueLoading && !rescue}
-      <p class="text-fg-muted text-sm">Inspecting boot mode and service state…</p>
+      <LoadingState
+        title="Inspecting rescue status"
+        steps={['Checking boot mode…', 'Reviewing failed services…', 'Reading recent boot errors…']}
+        hint="Read-only inspection. GOP does not change boot or service configuration automatically."
+        skeleton
+      />
     {/if}
     {#if rescue}
       <section class="gop-card">

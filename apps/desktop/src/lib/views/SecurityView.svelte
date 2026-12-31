@@ -2,6 +2,7 @@
   import { FileSearch, RefreshCw, ShieldCheck } from '@lucide/svelte';
 
   import { analyzeFile, asMessage, isTauriRuntime, runSecurityAudit } from '../api';
+  import LoadingState from '../components/LoadingState.svelte';
   import StatusBadge from '../components/StatusBadge.svelte';
   import { LIVE_INTERVALS, startPolling } from '../poll';
   import { formatBytes, formatTimestamp } from '../format';
@@ -88,7 +89,16 @@
   {/if}
 
   {#if loading && !audit}
-    <p class="text-fg-muted text-sm">Running read-only checks with short command timeouts…</p>
+    <LoadingState
+      title="Running local security audit"
+      steps={[
+        'Checking firewall and update posture…',
+        'Reviewing permissions and listening ports…',
+        'Inspecting file integrity signals…',
+      ]}
+      hint="Read-only checks with short command timeouts. GOP never changes security settings automatically."
+      skeleton
+    />
   {/if}
 
   {#if audit}
@@ -156,6 +166,21 @@
         {analyzing ? 'Hashing…' : 'Analyze'}
       </button>
     </div>
+    {#if analyzing}
+      <div class="mt-3">
+        <LoadingState
+          compact
+          bare
+          title="Hashing file"
+          steps={[
+            'Reading metadata and permissions…',
+            'Computing SHA-256 digest…',
+            'Checking package ownership…',
+          ]}
+          hint="The file is read, never executed."
+        />
+      </div>
+    {/if}
     {#if fileError}
       <p class="text-danger mt-2 text-sm">{fileError}</p>
     {/if}

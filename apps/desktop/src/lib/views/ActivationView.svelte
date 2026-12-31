@@ -8,6 +8,7 @@
     refreshActivationStatus,
     runActivationMethod,
   } from '../api';
+  import LoadingState from '../components/LoadingState.svelte';
   import StatusBadge from '../components/StatusBadge.svelte';
   import { formatTimestamp } from '../format';
   import { startPolling } from '../poll';
@@ -140,6 +141,18 @@
     <div class="border-border bg-surface-muted/60 rounded-xl border border-dashed p-4 text-sm">
       {error}
     </div>
+  {/if}
+
+  {#if loading && !status}
+    <LoadingState
+      title="Checking activation status"
+      steps={[
+        'Querying SoftwareLicensingProduct…',
+        'Separating Windows and Office licenses…',
+        'Preparing fixed MAS methods…',
+      ]}
+      hint="Read-only licence query. Activation requires explicit confirmation and UAC on Windows."
+    />
   {/if}
 
   {#if status}

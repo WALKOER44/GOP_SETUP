@@ -12,6 +12,7 @@
     scanCleanup,
     scanStorage,
   } from '../api';
+  import LoadingState from '../components/LoadingState.svelte';
   import StatusBadge from '../components/StatusBadge.svelte';
   import Treemap from '../components/Treemap.svelte';
   import { formatBytes, formatDuration, formatPercent, formatTimestamp } from '../format';
@@ -304,7 +305,16 @@
         {/each}
       </div>
     {:else if !hardwareError}
-      <p class="text-fg-muted text-sm">Loading volume information…</p>
+      <LoadingState
+        title="Loading volumes"
+        steps={[
+          'Reading mounted filesystems…',
+          'Matching partitions to block devices…',
+          'Computing used space…',
+        ]}
+        hint="Read-only storage overview from OS interfaces."
+        skeleton
+      />
     {/if}
   {:else if section === 'duplicates'}
     <section class="gop-card">
@@ -335,9 +345,23 @@
         screen lists confirmed matches for manual review only.
       </p>
       {#if dupLoading}
-        <button type="button" class="gop-btn mt-3 text-xs" onclick={() => void cancelStorageScan()}>
-          Cancel search
-        </button>
+        <div class="mt-3">
+          <LoadingState
+            bare
+            compact
+            title="Searching for duplicates"
+            steps={[
+              'Grouping files by size…',
+              'Hashing candidate groups with SHA-256…',
+              'Confirming duplicate sets…',
+            ]}
+            hint="Read-only scan. Nothing is deleted from this screen."
+          >
+            <button type="button" class="gop-btn text-xs" onclick={() => void cancelStorageScan()}>
+              Cancel search
+            </button>
+          </LoadingState>
+        </div>
       {/if}
       {#if dupError}
         <p class="text-danger mt-3 text-sm">{dupError}</p>
@@ -426,6 +450,25 @@
       {/if}
     </section>
 
+    {#if cleanupLoading && !cleanup}
+      <LoadingState
+        title="Scanning cleanup candidates"
+        steps={[
+          'Checking ~/.cache application caches…',
+          'Measuring Trash contents…',
+          'Building the cleanup candidate list…',
+        ]}
+        hint="Scan only — nothing is deleted until you review and confirm."
+        skeleton
+      />
+    {:else if cleanupLoading}
+      <LoadingState
+        compact
+        title="Refreshing cleanup candidates"
+        steps={['Re-checking application caches…', 'Updating Trash measurements…']}
+      />
+    {/if}
+
     {#if cleanup}
       {#if cleanup.candidates.length === 0}
         <p class="text-fg-muted text-sm">No cleanup candidates found in cache or Trash.</p>
@@ -512,6 +555,17 @@
                 {selected.length} item(s), {formatBytes(selectedBytes)}. Selected cache folders and
                 Trash items will be removed from disk. This cannot be undone by GOP.
               </p>
+              {#if deleting}
+                <div class="mt-3">
+                  <LoadingState
+                    bare
+                    compact
+                    title="Deleting selected items"
+                    steps={['Removing cache folders and Trash items…', 'Releasing disk space…']}
+                    hint="Keep GOP open until the deletion result appears."
+                  />
+                </div>
+              {/if}
               <div class="mt-3 flex flex-wrap gap-2">
                 <button
                   type="button"
@@ -576,9 +630,22 @@
         </button>
       </div>
       {#if scanning}
-        <button type="button" class="gop-btn mt-3 text-xs" onclick={() => void cancelScan()}>
-          Cancel scan
-        </button>
+        <div class="mt-4">
+          <LoadingState
+            bare
+            title="Analyzing disk usage"
+            steps={[
+              'Walking the folder tree…',
+              'Measuring file sizes…',
+              'Grouping largest folders and files…',
+            ]}
+            hint="Read-only traversal. Symlinks are not followed; nothing is modified."
+          >
+            <button type="button" class="gop-btn text-xs" onclick={() => void cancelScan()}>
+              Cancel scan
+            </button>
+          </LoadingState>
+        </div>
       {/if}
       {#if scanError}
         <p class="text-danger mt-3 text-sm">{scanError}</p>

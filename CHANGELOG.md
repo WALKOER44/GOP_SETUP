@@ -3,6 +3,38 @@
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versi mengikuti
 `Cargo.toml` workspace dan `apps/desktop/package.json`.
 
+## [Unreleased] — Polished Loading States for Scans & Driver Actions
+
+### Added
+
+- **`LoadingState.svelte`** — komponen loading reusable bergaya muted neo-brutalist:
+  - Blok equalizer 4 bar beranimasi + judul mono uppercase + tahap yang berputar tiap 1,4 detik
+    (mis. "Walking the folder tree…" → "Measuring file sizes…").
+  - Progress bar indeterminate ringan berbasis `transform` (tanpa layout thrash), garis skeleton
+    shimmer opsional, footer hint + slot aksi (mis. tombol Cancel).
+  - Varian `bare` (menempel di dalam card) dan `compact` (refresh inline), plus `skeleton`.
+  - Aksesibel: teks status `role="status" aria-live="polite"` (sr-only), visual dekoratif
+    `aria-hidden`, `aria-busy="true"`.
+  - Menghormati `prefers-reduced-motion`: rotasi tahap berhenti, animasi bar/blok/shimmer mati,
+    interval dibersihkan saat unmount — hemat resource ketika idle.
+- **CSS primitif di `app.css`**: `@keyframes gop-loader-block`, `gop-loader-slide`, `gop-step-in`,
+  `gop-skeleton-sweep` + kelas `.gop-loader*`, `.gop-skel-line`, dengan fallback reduced-motion.
+- **Integrasi loading di seluruh alur scan dan aksi panjang**:
+  - **Drivers**: loader "Scanning drivers" (stage sysfs → kernel module → catalog) + strip compact
+    "Refreshing driver inventory" saat rescan; siap dipakai ulang untuk alur download/verifikasi/
+    instal driver bertanda tangan berikutnya.
+  - **Storage**: loader overview volume, loader "Analyzing disk usage" + Cancel, loader compact
+    "Searching for duplicates" + Cancel, loader "Scanning cleanup candidates", loader compact
+    "Deleting selected items".
+  - **Hardware**: loader inventaris hardware + strip compact saat refresh.
+  - **Security Center**: loader "Running local security audit" + loader compact "Hashing file"
+    saat analisis file.
+  - **Maintenance**: loader untuk aplikasi terpasang, network lab, diagnosa, dan rescue center.
+  - **Activation**: loader "Checking activation status" saat status belum ada.
+  - **Dashboard**: loader "Preparing dashboard" + loader compact saat menunggu sampel performa
+    pertama (menggantikan pesan menyesatkan "not available" selagi memuat).
+  - **Reports**: loader compact "Generating report" mengikuti opsi redaksi.
+
 ## [Unreleased] — Windows & Office KMS Activation
 
 ### Added
