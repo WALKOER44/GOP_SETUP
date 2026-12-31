@@ -545,6 +545,51 @@ export interface CheckupItem {
   action_label: string | null;
 }
 
+export interface BatterySummary {
+  present: boolean;
+  health_percent: number | null;
+  wear_percent: number | null;
+  cycle_count: number | null;
+  state: string | null;
+  capacity_percent: number | null;
+  power_w: number | null;
+  voltage_v: number | null;
+  runtime_estimate_minutes: number | null;
+  manufacturer: string | null;
+  model: string | null;
+  technology: string | null;
+  note: string | null;
+}
+
+export interface RamSummary {
+  total_bytes: number;
+  modules_detected: number;
+  modules_status: ComponentStatus;
+  modules_note: string | null;
+  ecc_exposed: boolean | null;
+  note: string;
+}
+
+export interface FanInfo {
+  label: string;
+  rpm: number;
+}
+
+export interface ConsistencyCheck {
+  id: string;
+  label: string;
+  status: ComponentStatus;
+  detail: string;
+}
+
+export interface OwnershipCheck {
+  id: string;
+  label: string;
+  status: ComponentStatus;
+  detail: string;
+  advice: string | null;
+}
+
 export interface CheckupReport {
   generated_at_ms: number;
   score: number;
@@ -553,6 +598,13 @@ export interface CheckupReport {
   headline: string;
   device_name: string;
   items: CheckupItem[];
+  battery: BatterySummary;
+  ram: RamSummary;
+  fans: FanInfo[];
+  fingerprint: string;
+  fingerprint_created_at_ms: number;
+  consistency: ConsistencyCheck[];
+  ownership: OwnershipCheck[];
   notes: string[];
 }
 

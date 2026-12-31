@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { Info, RefreshCw, Stethoscope } from '@lucide/svelte';
+  import { Check, Copy, Info, RefreshCw, Stethoscope } from '@lucide/svelte';
 
   import { asMessage, fetchCheckup, isTauriRuntime } from '../api';
   import LoadingState from '../components/LoadingState.svelte';
@@ -15,9 +15,34 @@
 
   let { onNavigate }: Props = $props();
 
+  type Role = 'pembeli' | 'toko' | 'teknisi';
+  const ROLE_KEY = 'gop.checkup.role';
+
+  function readRole(): Role {
+    try {
+      if (typeof localStorage === 'undefined') return 'pembeli';
+      const stored = localStorage.getItem(ROLE_KEY);
+      if (stored === 'toko' || stored === 'teknisi') return stored;
+    } catch {
+      // Fall back to the default role when storage is unavailable.
+    }
+    return 'pembeli';
+  }
+
+  let role = $state<Role>(readRole());
   let report = $state<CheckupReport | null>(null);
   let loading = $state(false);
   let error = $state<string | null>(null);
+  let copied = $state(false);
+
+  function selectRole(next: Role): void {
+    role = next;
+    try {
+      localStorage.setItem(ROLE_KEY, next);
+    } catch {
+      // Storage can be unavailable; the choice still applies for this session.
+    }
+  }
 
   async function load(): Promise<void> {
     if (!isTauriRuntime()) {
@@ -43,11 +68,102 @@
     !report ? 'accent' : report.score >= 86 ? 'accent' : report.score >= 70 ? 'warn' : 'danger',
   );
   let issues = $derived(report?.items.filter((item) => item.status === 'attention') ?? []);
+  let redFlags = $derived([
+    ...issues.map((item) => ({ key: `item-${item.id}`, label: item.label, detail: item.detail })),
+    ...(report?.consistency
+      .filter((check) => check.status === 'attention')
+      .map((check) => ({ key: `check-${check.id}`, label: check.label, detail: check.detail })) ??
+      []),
+  ]);
+  let buyerVerdict = $derived.by(() => {
+    if (!report) return { label: 'Memeriksa…', tone: 'accent' as const };
+    if (report.score >= 85 && report.items.every((item) => item.status !== 'attention')) {
+      return { label: 'Layak', tone: 'accent' as const };
+    }
+    if (report.score >= 65) return { label: 'Nego', tone: 'warn' as const };
+    return { label: 'Skip', tone: 'danger' as const };
+  });
+  let storeGrade = $derived.by(() => {
+    if (!report) return '—';
+    if (report.score >= 90 && redFlags.length === 0) return 'A';
+    if (report.score >= 75) return 'B';
+    return 'C';
+  });
+
+  let visibleItems = $derived.by(() => {
+    if (!report) return [];
+    if (role === 'teknisi') return report.items;
+    if (role === 'toko') {
+      return report.items.filter((item) => item.status !== 'unavailable');
+    }
+    return report.items.filter((item) => item.status === 'attention' || item.status === 'ok');
+  });
+
+  function batteryRuntime(minutes: number | null): string {
+    if (minutes === null) return 'Unavailable';
+    const h = Math.floor(minutes / 60);
+    const m = minutes % 60;
+    return h > 0 ? `${h}j ${m}m` : `${m}m`;
+  }
 
   function itemTone(item: CheckupItem): string {
     if (item.status === 'ok') return 'border-border bg-surface-muted/60';
     if (item.status === 'attention') return 'border-warn/50 bg-warn/5';
     return 'border-border bg-surface-muted/40 border-dashed';
+  }
+
+  function buildSummary(data: CheckupReport): string {
+    const lines: string[] = [];
+    lines.push(`GOP QC Report — ${data.device_name}`);
+    lines.push(`Waktu: ${formatTimestamp(data.generated_at_ms)}`);
+    lines.push(
+      `Fingerprint: ${data.fingerprint} (${formatTimestamp(data.fingerprint_created_at_ms)})`,
+    );
+    lines.push(
+      `Skor: ${data.score}/100 — ${data.verdict}` +
+        (role === 'pembeli'
+          ? ` · Vonis pembeli: ${buyerVerdict.label}`
+          : role === 'toko'
+            ? ` · Grade toko: ${storeGrade}`
+            : ''),
+    );
+    if (data.battery.present) {
+      lines.push(
+        `Baterai: health ${data.battery.health_percent?.toFixed(1) ?? '—'}% · wear ${data.battery.wear_percent?.toFixed(1) ?? '—'}% · cycles ${data.battery.cycle_count ?? '—'} · state ${data.battery.state ?? '—'}`,
+      );
+    }
+    if (data.ram.total_bytes > 0) {
+      lines.push(`RAM: ${(data.ram.total_bytes / 1024 ** 3).toFixed(1)} GB`);
+    }
+    const flags = data.items.filter((item) => item.status === 'attention');
+    if (flags.length > 0) {
+      lines.push('Red flags:');
+      for (const item of flags) {
+        lines.push(`- ${item.label}: ${item.value} — ${item.detail}`);
+      }
+    } else {
+      lines.push('Red flags: none');
+    }
+    if (role !== 'pembeli') {
+      lines.push('Checklist:');
+      for (const item of data.items) {
+        if (role === 'toko' && item.status === 'unavailable') continue;
+        lines.push(`- [${item.status}] ${item.label}: ${item.value}`);
+      }
+    }
+    lines.push('Read-only checkup by GOP; verify physical/ownership items manually.');
+    return lines.join('\n');
+  }
+
+  async function copySummary(): Promise<void> {
+    if (!report) return;
+    try {
+      await navigator.clipboard.writeText(buildSummary(report));
+      copied = true;
+      window.setTimeout(() => (copied = false), 1800);
+    } catch {
+      error = 'Clipboard is unavailable; select the checklist text manually.';
+    }
   }
 </script>
 
@@ -58,18 +174,50 @@
         <Stethoscope size={20} class="text-accent" /> Laptop Checkup
       </h2>
       <p class="text-fg-muted mt-1 max-w-3xl text-sm leading-relaxed">
-        One-click, read-only health check for storage, memory, temperature, battery, security,
-        drivers, and firmware. GOP never changes settings or installs anything from here.
+        One-click, read-only health check for battery, storage, memory, thermals, security, drivers,
+        firmware, and ownership hints. Nothing is changed or installed.
       </p>
     </div>
-    <button
-      type="button"
-      class="gop-btn text-xs"
-      onclick={() => void load()}
-      disabled={loading || !isTauriRuntime()}
-    >
-      <RefreshCw size={13} class={loading ? 'animate-spin' : ''} /> Scan again
-    </button>
+    <div class="flex flex-wrap gap-2">
+      {#if report}
+        <button type="button" class="gop-btn text-xs" onclick={() => void copySummary()}>
+          {#if copied}<Check size={13} /> Ringkasan tersalin{:else}<Copy size={13} /> Copy ringkasan QC{/if}
+        </button>
+      {/if}
+      <button
+        type="button"
+        class="gop-btn text-xs"
+        onclick={() => void load()}
+        disabled={loading || !isTauriRuntime()}
+      >
+        <RefreshCw size={13} class={loading ? 'animate-spin' : ''} /> Scan again
+      </button>
+    </div>
+  </div>
+
+  <div class="flex flex-wrap items-center gap-2">
+    <span class="gop-label">Mode peran</span>
+    <div class="border-border bg-surface inline-flex overflow-hidden rounded-lg border-2">
+      {#each [['pembeli', 'Pembeli'], ['toko', 'Toko / Seller'], ['teknisi', 'Teknisi']] as const as entry (entry[0])}
+        <button
+          type="button"
+          class="px-3 py-1.5 font-mono text-[10px] font-semibold uppercase transition-colors {role ===
+          entry[0]
+            ? 'bg-accent text-bg'
+            : 'text-fg-muted hover:bg-surface-muted'}"
+          onclick={() => selectRole(entry[0])}
+        >
+          {entry[1]}
+        </button>
+      {/each}
+    </div>
+    {#if role === 'pembeli' && report}
+      <span class="text-fg-muted text-xs">Vonis: {buyerVerdict.label}</span>
+    {:else if role === 'toko' && report}
+      <span class="text-fg-muted text-xs">Grade: {storeGrade}</span>
+    {:else if role === 'teknisi' && report}
+      <span class="text-fg-muted text-xs">Raw findings + fingerprint + ownership</span>
+    {/if}
   </div>
 
   {#if error}
@@ -85,9 +233,9 @@
       title="Checking your laptop"
       steps={[
         'Reading storage, memory, and temperature sensors…',
-        'Checking battery health and charge cycles…',
-        'Reviewing local security checks and drivers…',
-        'Putting together plain-language advice…',
+        'Measuring battery health, wear, cycles, and power draw…',
+        'Reviewing security checks, drivers, and firmware identity…',
+        'Comparing specs and building the device fingerprint…',
       ]}
       hint="Read-only checkup. Nothing is modified or installed."
       skeleton
@@ -114,29 +262,134 @@
         <div class="flex flex-wrap items-center gap-2">
           <StatusBadge status={report.status} label={report.verdict} />
           <span class="text-fg-muted text-xs">{report.device_name}</span>
+          {#if role === 'pembeli'}
+            <StatusBadge
+              status={buyerVerdict.tone === 'accent'
+                ? 'ok'
+                : buyerVerdict.tone === 'warn'
+                  ? 'attention'
+                  : 'error'}
+              label={`Vonis: ${buyerVerdict.label}`}
+            />
+          {:else if role === 'toko'}
+            <StatusBadge
+              status={storeGrade === 'A' ? 'ok' : storeGrade === 'B' ? 'attention' : 'error'}
+              label={`Grade ${storeGrade}`}
+            />
+          {/if}
         </div>
         <p class="text-fg mt-3 text-base leading-snug font-medium">{report.headline}</p>
         <p class="text-fg-muted mt-1 text-xs">
           Checked {formatTimestamp(report.generated_at_ms)} · {issues.length} item(s) need attention
         </p>
+        <p class="text-fg-muted mt-1 font-mono text-[11px]">
+          Device fingerprint: <span class="text-fg">{report.fingerprint}</span> · {formatTimestamp(
+            report.fingerprint_created_at_ms,
+          )}
+        </p>
       </div>
     </section>
 
+    <!-- Battery & telemetry -->
+    {#if report.battery.present}
+      <section class="gop-card">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="gop-section-title">Battery &amp; charging</h3>
+          <StatusBadge status={(report.battery.health_percent ?? 100) < 80 ? 'attention' : 'ok'} />
+        </div>
+        <div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <div class="gop-card-tight">
+            <p class="gop-label">Health</p>
+            <p class="text-fg mt-1 text-lg font-semibold">
+              {report.battery.health_percent !== null
+                ? `${report.battery.health_percent.toFixed(1)}%`
+                : '—'}
+            </p>
+          </div>
+          <div class="gop-card-tight">
+            <p class="gop-label">Wear</p>
+            <p class="text-fg mt-1 text-lg font-semibold">
+              {report.battery.wear_percent !== null
+                ? `${report.battery.wear_percent.toFixed(1)}%`
+                : '—'}
+            </p>
+          </div>
+          <div class="gop-card-tight">
+            <p class="gop-label">Cycles</p>
+            <p class="text-fg mt-1 text-lg font-semibold">
+              {report.battery.cycle_count ?? '—'}
+            </p>
+          </div>
+          <div class="gop-card-tight">
+            <p class="gop-label">Charge</p>
+            <p class="text-fg mt-1 text-lg font-semibold">
+              {report.battery.capacity_percent !== null
+                ? `${report.battery.capacity_percent.toFixed(0)}%`
+                : '—'}
+            </p>
+            <p class="text-fg-muted text-[11px]">{report.battery.state ?? 'state unknown'}</p>
+          </div>
+          <div class="gop-card-tight">
+            <p class="gop-label">Power draw</p>
+            <p class="text-fg mt-1 text-lg font-semibold">
+              {report.battery.power_w !== null ? `${report.battery.power_w.toFixed(2)} W` : '—'}
+            </p>
+          </div>
+          <div class="gop-card-tight">
+            <p class="gop-label">Runtime est.</p>
+            <p class="text-fg mt-1 text-lg font-semibold">
+              {batteryRuntime(report.battery.runtime_estimate_minutes)}
+            </p>
+          </div>
+        </div>
+        <p class="text-fg-muted mt-3 text-xs leading-relaxed">
+          {report.battery.manufacturer ?? 'Vendor unavailable'}
+          {report.battery.model ?? ''}
+          {report.battery.technology ? ` · ${report.battery.technology}` : ''}
+          {report.battery.voltage_v !== null ? ` · ${report.battery.voltage_v.toFixed(2)} V` : ''}
+          {#if report.battery.note}
+            · {report.battery.note}{/if}
+        </p>
+      </section>
+    {/if}
+
+    <!-- Red flags (buyer & seller) -->
+    {#if role !== 'teknisi' && redFlags.length > 0}
+      <section class="gop-card">
+        <h3 class="gop-section-title">Red flags ({redFlags.length})</h3>
+        <ul class="mt-3 space-y-2">
+          {#each redFlags as flag (flag.key)}
+            <li class="border-warn/50 bg-warn/5 rounded-lg border p-3">
+              <p class="text-fg text-sm font-medium">
+                {flag.label}
+              </p>
+              <p class="text-fg-muted mt-0.5 text-xs leading-relaxed">{flag.detail}</p>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
+
+    <!-- Checklist -->
     <div class="grid gap-3 md:grid-cols-2">
-      {#each report.items as item (item.id)}
+      {#each visibleItems as item (item.id)}
         <article class={`rounded-xl border p-4 ${itemTone(item)}`}>
           <div class="flex flex-wrap items-start justify-between gap-2">
             <div class="min-w-0">
               <p class="gop-label">{item.label}</p>
               <p class="text-fg mt-1 text-lg font-semibold tracking-tight">{item.value}</p>
             </div>
-            <StatusBadge status={item.status} />
+            {#if item.status === 'ok' && role === 'pembeli'}
+              <StatusBadge status="ok" label="OK" />
+            {:else}
+              <StatusBadge status={item.status} />
+            {/if}
           </div>
           <p class="text-fg-muted mt-2 text-sm leading-relaxed">{item.detail}</p>
           {#if item.advice}
             <p class="text-fg mt-2 text-sm leading-relaxed">{item.advice}</p>
           {/if}
-          {#if item.action_view && item.action_label}
+          {#if item.action_view && item.action_label && role !== 'pembeli'}
             <button
               type="button"
               class="gop-btn mt-3 text-xs"
@@ -149,16 +402,96 @@
       {/each}
     </div>
 
-    <section class="gop-card">
-      <h3 class="gop-section-title">About this checkup</h3>
-      <ul class="text-fg-muted mt-2 space-y-1 text-xs leading-relaxed">
-        {#each report.notes as note (note)}
-          <li class="flex items-start gap-2">
-            <span class="bg-fg-muted/50 mt-1.5 size-1 shrink-0 rounded-full"></span>
-            <span>{note}</span>
-          </li>
-        {/each}
-      </ul>
-    </section>
+    {#if role === 'pembeli' && issues.length === 0}
+      <p class="text-fg-muted text-sm">
+        Tidak ada masalah menonjol. Tetap cek fisik (foto kondisi, segel, baut) sebelum transaksi.
+      </p>
+    {/if}
+
+    {#if role === 'teknisi'}
+      <section class="gop-card">
+        <h3 class="gop-section-title">Hardware detail</h3>
+        <dl class="gop-kv mt-3">
+          <div>
+            <dt>RAM total</dt>
+            <dd>{(report.ram.total_bytes / 1024 ** 3).toFixed(1)} GB</dd>
+          </div>
+          <div>
+            <dt>RAM modules</dt>
+            <dd>
+              {report.ram.modules_detected > 0
+                ? `${report.ram.modules_detected} reported`
+                : `Not exposed (${report.ram.modules_status})`}
+            </dd>
+          </div>
+          <div>
+            <dt>ECC</dt>
+            <dd>
+              {report.ram.ecc_exposed === true
+                ? 'EDAC exposed'
+                : report.ram.ecc_exposed === null
+                  ? 'Not exposed by OS'
+                  : 'Unavailable'}
+            </dd>
+          </div>
+          <div>
+            <dt>Fans</dt>
+            <dd>
+              {report.fans.length > 0
+                ? report.fans.map((fan) => `${fan.label} ${fan.rpm} RPM`).join(' · ')
+                : 'Not exposed'}
+            </dd>
+          </div>
+        </dl>
+        <p class="text-fg-muted mt-2 text-xs leading-relaxed">{report.ram.note}</p>
+      </section>
+
+      <section class="gop-card">
+        <h3 class="gop-section-title">Spec vs OS consistency</h3>
+        <ul class="mt-3 space-y-2">
+          {#each report.consistency as check (check.id)}
+            <li class="border-border bg-surface-muted/40 rounded-lg border p-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <p class="text-fg text-sm font-medium">{check.label}</p>
+                <StatusBadge status={check.status} />
+              </div>
+              <p class="text-fg-muted mt-1 text-xs leading-relaxed">{check.detail}</p>
+            </li>
+          {/each}
+        </ul>
+      </section>
+
+      <section class="gop-card">
+        <h3 class="gop-section-title">Lock &amp; ownership checklist</h3>
+        <ul class="mt-3 space-y-2">
+          {#each report.ownership as check (check.id)}
+            <li class="border-border bg-surface-muted/40 rounded-lg border p-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <p class="text-fg text-sm font-medium">{check.label}</p>
+                <StatusBadge status={check.status} />
+              </div>
+              <p class="text-fg-muted mt-1 text-xs leading-relaxed">{check.detail}</p>
+              {#if check.advice}
+                <p class="text-fg-muted mt-1 text-xs leading-relaxed">{check.advice}</p>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
+
+    {#if role !== 'pembeli'}
+      <section class="gop-card">
+        <h3 class="gop-section-title">About this checkup</h3>
+        <ul class="text-fg-muted mt-2 space-y-1 text-xs leading-relaxed">
+          {#each report.notes as note (note)}
+            <li class="flex items-start gap-2">
+              <span class="bg-fg-muted/50 mt-1.5 size-1 shrink-0 rounded-full"></span>
+              <span>{note}</span>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
   {/if}
 </div>

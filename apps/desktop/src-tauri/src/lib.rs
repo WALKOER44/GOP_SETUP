@@ -7,6 +7,8 @@
 
 use std::sync::{Arc, Mutex};
 
+use tauri::webview::{PermissionKind, PermissionResponse};
+
 use gop_core::activation::{ActivationRunResult, ActivationStatus};
 use gop_core::checkup::{laptop_checkup, CheckupReport};
 use gop_core::drivers::{scan_drivers as scan_drivers_core, DriverScan};
@@ -231,6 +233,33 @@ pub fn run() {
         .manage(PerformanceState(Arc::new(Mutex::new(
             gop_core::new_performance_collector(),
         ))))
+        .on_permission_request(|_webview, kind| match kind {
+            // Test Lab only starts microphone/camera capture after the user
+            // presses Start, so those explicit in-app requests are granted.
+            // Every other permission is denied by default.
+            PermissionKind::Microphone | PermissionKind::Camera => PermissionResponse::Allow,
+            _ => PermissionResponse::Deny,
+        })
+        .setup(|app| {
+            #[cfg(target_os = "linux")]
+            {
+                use tauri::Manager;
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.with_webview(|webview| {
+                        use webkit2gtk::{SettingsExt, WebViewExt};
+                        let view = webview.inner();
+                        if let Some(settings) = view.settings() {
+                            settings.set_enable_media_stream(true);
+                            settings.set_enable_webrtc(true);
+                            settings.set_media_playback_requires_user_gesture(false);
+                        }
+                    });
+                }
+            }
+            #[cfg(not(target_os = "linux"))]
+            let _ = app;
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             get_app_info,
             get_runtime_paths,

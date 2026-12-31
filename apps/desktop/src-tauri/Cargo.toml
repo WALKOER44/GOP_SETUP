@@ -15,3 +15,6 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 gop-core.workspace = true
 tauri = { version = "2", features = [] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = { version = "3", features = ["v2_38"] }

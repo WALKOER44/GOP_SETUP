@@ -1086,6 +1086,7 @@ dependencies = [
  "gop-core",
  "tauri",
  "tauri-build",
+ "webkit2gtk",
 ]
 
 [[package]]

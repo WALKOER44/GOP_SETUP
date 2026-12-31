@@ -3,6 +3,33 @@
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versi mengikuti
 `Cargo.toml` workspace dan `apps/desktop/package.json`.
 
+## [Unreleased] — Checkup 2.0, All-Role QC, Test Lab Fixes & Media Permissions
+
+### Added
+
+- **Laptop Checkup 2.0** (`checkup.rs`, `CheckupView.svelte`):
+  - Battery & charging telemetry: health, wear, cycle count, charge state, power draw, voltage,
+    runtime estimate while discharging, plus charge-limit aware state.
+  - Thermal/fan telemetry: CPU temperature, hwmon/report fans list with RPM, extra thermal sensors.
+  - RAM summary: total, detected modules, SMBIOS module permission status, EDAC/ECC exposure, honest notes.
+  - Drive health (SMART) summary, Wi-Fi signal/connectivity, touchpad/fingerprint/camera/USB/audio detection.
+  - Spec vs OS consistency checks (`/proc/cpuinfo` threads, `/proc/meminfo` total, SMBIOS identity coverage, EDAC errors).
+  - Lock & ownership checklist: Secure Boot, TPM, manual BitLocker / BIOS password / Activation Lock / MDM reminders.
+  - Short device fingerprint (16-hex SHA-256 of specs + timestamp) shown with creation time.
+  - **All-Role QC modes** persisted in `localStorage`: Pembeli (Layak/Nego/Skip), Toko (grade A/B/C +
+    red flags), Teknisi (all raw items, consistency, ownership, hardware detail, notes).
+  - One-click **Copy ringkasan QC** text summary with fingerprint, score, battery, and red flags.
+- **Test Lab upgrades**:
+  - Audio tone: volume slider, Left/Right/Both channel test via StereoPanner, frequency presets (440/1000/4000 Hz).
+  - Microphone: 3-second local recording + playback (MediaRecorder, blob URL, nothing uploaded).
+  - Webcam: stream resolution/label info, local snapshot capture preview, clear snapshot.
+  - Mouse & touchpad pad: left/right/middle click counters, scroll delta, reset.
+  - Battery summary card from hardware snapshot.
+- **Linux media permission fix**:
+  - Tauri `on_permission_request` grants only Microphone/Camera for in-app Test Lab and denies other permissions.
+  - Sets WebKitGTK `enable-media-stream`, `enable-webrtc`, and playback gesture policy in setup.
+  - CSP allows `blob:`/`mediastream:` for images/media so local camera preview and recorded playback work.
+
 ## [Unreleased] — Laptop Checkup & Signed Firmware Updates (fwupd/LVFS)
 
 ### Added
