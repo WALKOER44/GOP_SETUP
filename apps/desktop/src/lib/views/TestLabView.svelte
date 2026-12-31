@@ -1210,7 +1210,7 @@
         <h3 class="gop-section-title">Ping stability</h3>
       </div>
       <p class="text-fg-muted mt-1 text-xs leading-relaxed">
-        kirim 8 paket ICMP untuk cek latency, jitter, dan packet loss Wi-Fi/jaringan. Hasil
+        Kirim 8 paket ICMP untuk cek latency, jitter, dan packet loss Wi-Fi/jaringan. Hasil
         bergantung pada akses jaringan dan host tujuan.
       </p>
       <div class="mt-3 flex flex-wrap items-center gap-2">

@@ -40,7 +40,32 @@
     return 'pembeli';
   }
 
+  function readBatchLabel(): string {
+    try {
+      if (typeof localStorage === 'undefined') return '';
+      return localStorage.getItem('gop.checkup.batch') ?? '';
+    } catch {
+      return '';
+    }
+  }
+
+  function updateBatchLabel(value: string): void {
+    batchLabel = value;
+    try {
+      localStorage.setItem('gop.checkup.batch', value);
+    } catch {
+      // Storage can be unavailable; the batch label still applies this session.
+    }
+  }
+
+  function onBatchInput(event: Event): void {
+    const target = event.currentTarget as HTMLInputElement | null;
+    if (target) updateBatchLabel(target.value);
+  }
+
   let role = $state<Role>(readRole());
+  let batchLabel = $state<string>(readBatchLabel());
+  let copiedLabel = $state(false);
   let report = $state<CheckupReport | null>(null);
   let loading = $state(false);
   let error = $state<string | null>(null);
@@ -130,6 +155,7 @@
     lines.push(
       `Fingerprint: ${data.fingerprint} (${formatTimestamp(data.fingerprint_created_at_ms)})`,
     );
+    if (role === 'toko' && batchLabel.trim()) lines.push(`Batch: ${batchLabel.trim()}`);
     lines.push(
       `Skor: ${data.score}/100 — ${data.verdict}` +
         (role === 'pembeli'
@@ -317,7 +343,10 @@
       battery_line: batteryLine && batteryLine.length > 0 ? batteryLine : null,
       red_flags: flags,
       checklist,
-      notes: data.notes,
+      notes: [
+        ...(role === 'toko' && batchLabel.trim() ? [`Batch toko: ${batchLabel.trim()}`] : []),
+        ...data.notes,
+      ],
       photos: photoSteps
         .filter((step) => photos[step.id])
         .map((step) => ({ label: step.label, data_url: photos[step.id] })),
@@ -350,6 +379,37 @@
       window.setTimeout(() => (copiedPath = false), 1800);
     } catch {
       exportError = 'Clipboard tidak tersedia; salin path laporan secara manual.';
+    }
+  }
+
+  function buildStoreLabel(data: CheckupReport): string {
+    const lines: string[] = [];
+    lines.push(`[GOP QC] ${batchLabel.trim() || 'Tanpa batch'} · ${data.device_name}`);
+    lines.push(`Grade ${storeGrade} · Skor ${data.score}/100 · ${data.verdict}`);
+    lines.push(`Fingerprint: ${data.fingerprint} · ${formatTimestamp(data.generated_at_ms)}`);
+    if (data.battery.present) {
+      lines.push(
+        `Baterai: health ${data.battery.health_percent?.toFixed(1) ?? '—'}% · wear ${data.battery.wear_percent?.toFixed(1) ?? '—'}% · cycles ${data.battery.cycle_count ?? '—'} · ${data.battery.state ?? 'state —'}`,
+      );
+    }
+    if (redFlags.length > 0) {
+      lines.push('Red flags:');
+      for (const flag of redFlags) lines.push(`- ${flag.label}: ${flag.detail}`);
+    } else {
+      lines.push('Red flags: none');
+    }
+    lines.push('Read-only checkup by GOP; verifikasi fisik, segel, dan ownership manual.');
+    return lines.join('\n');
+  }
+
+  async function copyStoreLabel(): Promise<void> {
+    if (!report) return;
+    try {
+      await navigator.clipboard.writeText(buildStoreLabel(report));
+      copiedLabel = true;
+      window.setTimeout(() => (copiedLabel = false), 1800);
+    } catch {
+      exportError = 'Clipboard tidak tersedia; salin label secara manual.';
     }
   }
 
@@ -530,6 +590,32 @@
         </p>
       </div>
     </section>
+
+    {#if role === 'toko' && report}
+      <section class="gop-card">
+        <h3 class="gop-section-title">Batch &amp; label toko</h3>
+        <p class="text-fg-muted mt-1 text-xs leading-relaxed">
+          Tandai batch/seri lalu salin label ringkas untuk grup toko atau label fisik. Batch ikut
+          masuk ke ringkasan QC dan laporan HTML.
+        </p>
+        <div class="mt-3 flex flex-wrap items-center gap-2">
+          <input
+            class="gop-input w-64"
+            placeholder="Batch / seri, mis. LOT-2027-01 T490"
+            value={batchLabel}
+            oninput={onBatchInput}
+            aria-label="Batch atau seri"
+          />
+          <button type="button" class="gop-btn text-xs" onclick={() => void copyStoreLabel()}>
+            {#if copiedLabel}
+              <Check size={13} /> Tersalin
+            {:else}
+              <Copy size={13} /> Copy label toko
+            {/if}
+          </button>
+        </div>
+      </section>
+    {/if}
 
     <!-- Battery & telemetry -->
     {#if report.battery.present}
@@ -740,8 +826,30 @@
                 : 'Not exposed'}
             </dd>
           </div>
+          <div>
+            <dt>Multitouch</dt>
+            <dd>
+              {report.input_readiness.multitouch
+                ? 'ABS_MT exposed'
+                : report.input_readiness.touchpad_detected
+                  ? 'Not exposed'
+                  : 'No touchpad detected'}
+            </dd>
+          </div>
+          <div>
+            <dt>Fingerprint / face IR</dt>
+            <dd>
+              {report.input_readiness.fingerprint_detected
+                ? 'Fingerprint detected'
+                : 'No fingerprint'}
+              · {report.input_readiness.ir_camera_hint ? 'IR camera hint' : 'no IR hint'}
+            </dd>
+          </div>
         </dl>
         <p class="text-fg-muted mt-2 text-xs leading-relaxed">{report.ram.note}</p>
+        <p class="text-fg-muted mt-1 text-xs leading-relaxed">
+          {report.input_readiness.note}
+        </p>
       </section>
 
       <section class="gop-card">

@@ -28,6 +28,12 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versi
   - One-click checkup runs hardware, security, driver, and performance collectors concurrently.
   - Security audit runs its eight independent read-only checks in parallel with ordered results.
 - Test Lab card copy polish and lint cleanup.
+- **Seller workflow extras** (`CheckupView.svelte`): persisted batch/series label
+  (`gop.checkup.batch`), one-click **Copy label toko** with grade/score/fingerprint/red flags, and
+  batch included in the QC summary + exported HTML report.
+- **Input readiness** (`checkup.rs`, `CheckupView.svelte`): parses `/proc/bus/input/devices`
+  ABS bitmap for touchpad multitouch capability, plus honest fingerprint / face-unlock IR camera
+  hints and guidance, shown in Teknisi hardware detail.
 
 ## [Unreleased] — Checkup 2.0, All-Role QC, Test Lab Fixes & Media Permissions
 

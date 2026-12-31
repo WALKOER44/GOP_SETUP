@@ -646,6 +646,15 @@ export interface QcReportResult {
   photos_included: number;
 }
 
+export interface InputReadiness {
+  touchpad_detected: boolean;
+  touchpad_names: string[];
+  multitouch: boolean;
+  fingerprint_detected: boolean;
+  ir_camera_hint: boolean;
+  note: string;
+}
+
 export interface CheckupReport {
   generated_at_ms: number;
   score: number;
@@ -661,6 +670,7 @@ export interface CheckupReport {
   fingerprint_created_at_ms: number;
   consistency: ConsistencyCheck[];
   ownership: OwnershipCheck[];
+  input_readiness: InputReadiness;
   notes: string[];
 }
 

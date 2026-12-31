@@ -79,6 +79,16 @@ pub struct OwnershipCheck {
     pub advice: Option<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InputReadiness {
+    pub touchpad_detected: bool,
+    pub touchpad_names: Vec<String>,
+    pub multitouch: bool,
+    pub fingerprint_detected: bool,
+    pub ir_camera_hint: bool,
+    pub note: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CheckupReport {
     pub generated_at_ms: u64,
@@ -95,6 +105,7 @@ pub struct CheckupReport {
     pub fingerprint_created_at_ms: u64,
     pub consistency: Vec<ConsistencyCheck>,
     pub ownership: Vec<OwnershipCheck>,
+    pub input_readiness: InputReadiness,
     pub notes: Vec<String>,
 }
 
@@ -297,48 +308,86 @@ fn ram_summary(hardware: &crate::HardwareSnapshot) -> RamSummary {
     }
 }
 
-fn detect_touchpad() -> (bool, Vec<String>) {
-    let mut found = false;
-    let mut names = Vec::new();
-    let Ok(content) = fs::read_to_string("/proc/bus/input/devices") else {
-        return (found, names);
-    };
-    for line in content.lines() {
-        let Some(name) = line.strip_prefix("N: Name=") else {
-            continue;
-        };
-        let lower = name.to_lowercase();
-        if [
-            "touchpad",
-            "trackpad",
-            "synaptics",
-            "elan",
-            "alps",
-            "glidepoint",
-        ]
-        .iter()
-        .any(|needle| lower.contains(needle))
-        {
-            found = true;
-            names.push(name.trim_matches('"').to_string());
-        }
+fn parse_abs_bitmap(block: &str) -> Option<u64> {
+    let line = block
+        .lines()
+        .find_map(|line| line.strip_prefix("B: ABS="))?;
+    let hex: String = line.chars().filter(|c| c.is_ascii_hexdigit()).collect();
+    if hex.is_empty() {
+        return None;
     }
-    (found, names)
+    u64::from_str_radix(&hex, 16).ok()
 }
 
-fn detect_fingerprint() -> bool {
-    if Path::new("/sys/class/fingerprint").exists() || Path::new("/dev/fingerprint").exists() {
-        return true;
-    }
+fn detect_input_readiness() -> InputReadiness {
+    let mut touchpad_names = Vec::new();
+    let mut multitouch = false;
+    let mut fingerprint = false;
     if let Ok(content) = fs::read_to_string("/proc/bus/input/devices") {
-        if content.lines().any(|line| {
-            line.strip_prefix("N: Name=")
-                .is_some_and(|name| name.to_lowercase().contains("fingerprint"))
-        }) {
-            return true;
+        for block in content.split("\n\n") {
+            let name = block
+                .lines()
+                .find_map(|line| line.strip_prefix("N: Name="))
+                .map(|value| value.trim().trim_matches('"').to_string());
+            let lower = name.as_deref().unwrap_or("").to_lowercase();
+            if [
+                "touchpad",
+                "trackpad",
+                "synaptics",
+                "elan",
+                "alps",
+                "glidepoint",
+            ]
+            .iter()
+            .any(|needle| lower.contains(needle))
+            {
+                if let Some(name) = &name {
+                    touchpad_names.push(name.clone());
+                }
+                if let Some(bits) = parse_abs_bitmap(block) {
+                    // ABS_MT_SLOT (0x2f), ABS_MT_POSITION_X/Y (0x35/0x36).
+                    let mt_bits = (1u64 << 0x2f) | (1u64 << 0x35) | (1u64 << 0x36);
+                    if bits & mt_bits != 0 {
+                        multitouch = true;
+                    }
+                }
+            }
+            if lower.contains("fingerprint") {
+                fingerprint = true;
+            }
         }
     }
-    false
+    if Path::new("/sys/class/fingerprint").exists() || Path::new("/dev/fingerprint").exists() {
+        fingerprint = true;
+    }
+    let ir_camera_hint = fs::read_dir("/sys/class/video4linux")
+        .map(|entries| {
+            entries.flatten().any(|entry| {
+                read_trim(&entry.path().join("name")).is_some_and(|name| {
+                    let lower = name.to_lowercase();
+                    lower.contains("infrared")
+                        || lower.contains("ir camera")
+                        || lower.contains("windows hello")
+                })
+            })
+        })
+        .unwrap_or(false);
+    let touchpad_detected = !touchpad_names.is_empty();
+    let note = format!(
+        "Touchpad {} · multitouch {} · fingerprint {} · face-unlock IR hint {}. Gesture and face-unlock behavior still needs a manual test in Test Lab/OS settings.",
+        if touchpad_detected { "detected" } else { "not detected" },
+        if multitouch { "supported" } else { "not exposed" },
+        if fingerprint { "detected" } else { "not detected" },
+        if ir_camera_hint { "found" } else { "not found" },
+    );
+    InputReadiness {
+        touchpad_detected,
+        touchpad_names,
+        multitouch,
+        fingerprint_detected: fingerprint,
+        ir_camera_hint,
+        note,
+    }
 }
 
 fn detect_edac_error() -> Option<String> {
@@ -1027,8 +1076,10 @@ pub fn laptop_checkup() -> CheckupReport {
     }
 
     // Touchpad, biometrics, and USB/audio ports.
-    let (touchpad, touchpad_names) = detect_touchpad();
-    let fingerprint = detect_fingerprint();
+    let input_readiness = detect_input_readiness();
+    let touchpad = input_readiness.touchpad_detected;
+    let touchpad_names = input_readiness.touchpad_names.clone();
+    let fingerprint = input_readiness.fingerprint_detected;
     let mut parts = Vec::new();
     if touchpad {
         parts.push(format!(
@@ -1244,6 +1295,7 @@ pub fn laptop_checkup() -> CheckupReport {
         fingerprint_created_at_ms: generated_at_ms,
         consistency,
         ownership,
+        input_readiness,
         notes: vec![
             "Read-only checkup: GOP did not change settings, delete files, or install anything."
                 .into(),
@@ -1265,6 +1317,20 @@ mod tests {
         assert_eq!(human_bytes(512), "512 B");
         assert_eq!(human_bytes(1024), "1.0 KB");
         assert_eq!(human_bytes(5 * 1024 * 1024 * 1024), "5.0 GB");
+    }
+
+    #[test]
+    fn parses_multitouch_abs_bits() {
+        let bits = (1u64 << 0x2f) | (1u64 << 0x35) | (1u64 << 0x36);
+        let block = format!("N: Name=\"Test Touchpad\"\nB: ABS={bits:x}\n");
+        let parsed = parse_abs_bitmap(&block).unwrap();
+        assert_eq!(parsed & bits, bits);
+        assert_eq!(parse_abs_bitmap("B: ABS=zz"), None);
+        let readiness = detect_input_readiness();
+        if readiness.touchpad_detected {
+            assert!(!readiness.touchpad_names.is_empty());
+        }
+        assert!(!readiness.note.is_empty());
     }
 
     #[test]
