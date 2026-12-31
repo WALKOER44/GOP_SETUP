@@ -22,6 +22,7 @@ use gop_core::maintenance::{
 };
 use gop_core::paths::RuntimePaths;
 use gop_core::qc::{export_qc_report as export_qc_core, QcReportInput, QcReportResult};
+use gop_core::realtime::{quick_telemetry, QuickTelemetry};
 use gop_core::security::{FileAnalysis, ReportResult, SecurityAudit};
 use gop_core::storage::{CleanupResult, CleanupScan, DuplicateReport, StorageScan};
 use gop_core::{
@@ -76,6 +77,19 @@ async fn get_performance_snapshot(
     run_blocking(move || match collector.lock() {
         Ok(mut collector) => collector.sample(),
         Err(poisoned) => poisoned.into_inner().sample(),
+    })
+    .await
+}
+
+/// Lightweight real-time telemetry (battery + CPU temp/usage/fans) for live tests.
+#[tauri::command]
+async fn get_quick_telemetry(
+    state: tauri::State<'_, PerformanceState>,
+) -> Result<QuickTelemetry, GopError> {
+    let collector = Arc::clone(&state.0);
+    run_blocking(move || match collector.lock() {
+        Ok(mut collector) => quick_telemetry(&mut **collector),
+        Err(poisoned) => quick_telemetry(&mut **poisoned.into_inner()),
     })
     .await
 }
@@ -273,6 +287,7 @@ pub fn run() {
             get_system_info,
             get_hardware_snapshot,
             get_performance_snapshot,
+            get_quick_telemetry,
             scan_storage,
             cancel_storage_scan,
             find_duplicates,

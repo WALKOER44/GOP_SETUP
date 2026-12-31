@@ -434,16 +434,34 @@ fn scanner_check() -> SecurityCheck {
 
 /// Runs local, read-only checks and returns one structured audit.
 pub fn run_security_audit() -> SecurityAudit {
-    let checks = vec![
-        firewall_check(),
-        updates_check(),
-        failed_services_check(),
-        encryption_check(),
-        ssh_check(),
-        mac_check(),
-        secure_boot_check(),
-        scanner_check(),
-    ];
+    // Independent read-only checks run concurrently so slow utilities
+    // (package manager, systemctl, lsblk) never serialize the whole audit.
+    let checks = std::thread::scope(|scope| {
+        let tasks = [
+            scope.spawn(firewall_check),
+            scope.spawn(updates_check),
+            scope.spawn(failed_services_check),
+            scope.spawn(encryption_check),
+            scope.spawn(ssh_check),
+            scope.spawn(mac_check),
+            scope.spawn(secure_boot_check),
+            scope.spawn(scanner_check),
+        ];
+        tasks
+            .into_iter()
+            .map(|task| {
+                task.join().unwrap_or_else(|_| {
+                    check(
+                        "internal",
+                        "Security check",
+                        ComponentStatus::Error,
+                        "A local security check thread panicked before returning a result.".into(),
+                        None,
+                    )
+                })
+            })
+            .collect::<Vec<_>>()
+    });
     let overall = if checks.iter().any(|check| {
         matches!(
             check.status,

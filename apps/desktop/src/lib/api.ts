@@ -20,6 +20,7 @@ import type {
   PerformanceSnapshot,
   PluginList,
   QcReportInput,
+  QuickTelemetry,
   QcReportResult,
   ReportResult,
   RescueStatus,
@@ -118,6 +119,7 @@ export const fetchSystemInfo = () =>
 export const fetchHardwareSnapshot = () =>
   cached('hardware_snapshot', 5000, () => call<HardwareSnapshot>('get_hardware_snapshot'), 60000);
 export const fetchPerformanceSnapshot = () => call<PerformanceSnapshot>('get_performance_snapshot');
+export const fetchQuickTelemetry = () => call<QuickTelemetry>('get_quick_telemetry');
 
 export const scanStorage = (root: string, min_large_file_bytes: number) =>
   call<StorageScan>('scan_storage', { root, min_large_file_bytes });

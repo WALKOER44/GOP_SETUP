@@ -3,6 +3,32 @@
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versi mengikuti
 `Cargo.toml` workspace dan `apps/desktop/package.json`.
 
+## [Unreleased] — Faster Engine, Live Telemetry, Guided QC & Port/Ping Tests
+
+### Added
+
+- **Quick real-time telemetry engine** (`crates/gop-core/src/realtime.rs`):
+  - Lightweight `get_quick_telemetry` Tauri command reading only battery sysfs + CPU/fan sensors
+    (no full storage/USB/PCI inventory per tick), suitable for 1–2 second live polling.
+  - Frontend `fetchQuickTelemetry` wrapper and types.
+- **Test Lab live tools** (`TestLabView.svelte`):
+  - Thermal & fan monitor (30/60s, 1s sampling): CPU temperature min/avg/max, usage, clock, fans,
+    and honest thermal-throttling hint when clock drops under load.
+  - Battery drain test (30/60/120s, 2s sampling): capacity delta, average power, estimated %/hour,
+    and charger/discharge guidance without fabricating results.
+  - Ping stability test (8 packets): avg/min/max latency, jitter, packet loss, raw output.
+  - Guided port & connectivity checklist (USB-A/C, HDMI, card reader, audio jack, Wi-Fi,
+    Bluetooth) persisted in `localStorage` (`gop.testlab.ports`).
+
+### Changed
+
+- **Rust core faster & lighter**:
+  - Driver scan now runs a single `lspci -nn` batch and maps names by normalized BDF instead of
+    spawning one `lspci` process per PCI device.
+  - One-click checkup runs hardware, security, driver, and performance collectors concurrently.
+  - Security audit runs its eight independent read-only checks in parallel with ordered results.
+- Test Lab card copy polish and lint cleanup.
+
 ## [Unreleased] — Checkup 2.0, All-Role QC, Test Lab Fixes & Media Permissions
 
 ### Added

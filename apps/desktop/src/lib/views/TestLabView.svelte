@@ -1,11 +1,29 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
-  import { Camera, Mic, Monitor, Play, Square, Volume2 } from '@lucide/svelte';
+  import {
+    BatteryCharging,
+    Camera,
+    Check,
+    ClipboardCheck,
+    Mic,
+    Monitor,
+    Play,
+    Square,
+    Thermometer,
+    Volume2,
+    Wifi,
+  } from '@lucide/svelte';
 
-  import { asMessage, fetchHardwareSnapshot, isTauriRuntime } from '../api';
+  import {
+    asMessage,
+    fetchHardwareSnapshot,
+    fetchQuickTelemetry,
+    isTauriRuntime,
+    pingHost,
+  } from '../api';
   import KeyboardTest from '../components/KeyboardTest.svelte';
   import { LIVE_INTERVALS, startPolling } from '../poll';
-  import type { HardwareSnapshot } from '../types';
+  import type { HardwareSnapshot, QuickTelemetry } from '../types';
 
   let snapshot = $state<HardwareSnapshot | null>(null);
   let loadError = $state<string | null>(null);
@@ -349,10 +367,305 @@
     mouseLast = 'Move the pointer here and click, right-click, or scroll.';
   }
 
+  // Quick telemetry: thermal monitor, battery drain test, ping stability, port checklist.
+  let quick = $state<QuickTelemetry | null>(null);
+
+  let thermalRunning = $state(false);
+  let thermalDuration = $state(30);
+  let thermalRemaining = $state(0);
+  let thermalError = $state<string | null>(null);
+  let thermalTimer: number | null = null;
+  type ThermalSample = {
+    temp: number;
+    usage: number;
+    mhz: number | null;
+    maxMhz: number | null;
+    ts: number;
+  };
+  let thermalSamples = $state<ThermalSample[]>([]);
+
+  let thermalStats = $derived.by(() => {
+    const temps = thermalSamples.map((sample) => sample.temp);
+    if (temps.length === 0) return null;
+    const min = Math.min(...temps);
+    const max = Math.max(...temps);
+    const avg = temps.reduce((a, b) => a + b, 0) / temps.length;
+    const peakUsage = Math.max(...thermalSamples.map((sample) => sample.usage));
+    const last = thermalSamples[thermalSamples.length - 1];
+    const ratio = last.mhz !== null && last.maxMhz ? last.mhz / last.maxMhz : null;
+    const throttling = ratio !== null && ratio < 0.75 && last.usage >= 50;
+    return { min, max, avg, peakUsage, throttling, ratio, count: temps.length };
+  });
+
+  function stopThermal(): void {
+    if (thermalTimer !== null) window.clearTimeout(thermalTimer);
+    thermalTimer = null;
+    thermalRunning = false;
+    thermalRemaining = 0;
+  }
+
+  function startThermal(): void {
+    if (thermalRunning) return;
+    stopThermal();
+    thermalRunning = true;
+    thermalError = null;
+    thermalSamples = [];
+    const end = Date.now() + thermalDuration * 1000;
+    thermalRemaining = thermalDuration;
+    const tick = async () => {
+      if (!thermalRunning) return;
+      try {
+        const sample = await fetchQuickTelemetry();
+        quick = sample;
+        if (sample.cpu_temperature_c !== null) {
+          thermalSamples = [
+            ...thermalSamples,
+            {
+              temp: sample.cpu_temperature_c,
+              usage: sample.cpu_usage_percent,
+              mhz: sample.cpu_current_mhz,
+              maxMhz: sample.cpu_max_mhz,
+              ts: sample.timestamp_ms,
+            },
+          ];
+        }
+      } catch (err) {
+        thermalError = asMessage(err);
+      }
+      const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      thermalRemaining = left;
+      if (Date.now() >= end) {
+        stopThermal();
+        return;
+      }
+      thermalTimer = window.setTimeout(() => void tick(), 1000);
+    };
+    void tick();
+  }
+
+  let drainRunning = $state(false);
+  let drainDuration = $state(60);
+  let drainRemaining = $state(0);
+  let drainError = $state<string | null>(null);
+  let drainTimer: number | null = null;
+  type DrainSample = {
+    ts: number;
+    capacity: number | null;
+    power: number | null;
+    state: string | null;
+  };
+  let drainSamples = $state<DrainSample[]>([]);
+
+  let drainStats = $derived.by(() => {
+    if (drainSamples.length < 2) return null;
+    const withCap = drainSamples.filter((sample) => sample.capacity !== null);
+    if (withCap.length < 2) return null;
+    const powers = drainSamples
+      .map((sample) => sample.power)
+      .filter((value): value is number => value !== null);
+    const avgPower = powers.length ? powers.reduce((a, b) => a + b, 0) / powers.length : null;
+    const first = withCap[0];
+    const last = withCap[withCap.length - 1];
+    if (first.capacity === null || last.capacity === null) return null;
+    const elapsedSec = Math.max(1, (last.ts - first.ts) / 1000);
+    const drop = first.capacity - last.capacity;
+    const ratePerHour = (drop / elapsedSec) * 3600;
+    const discharging = drainSamples.some(
+      (sample) => sample.state?.toLowerCase() === 'discharging',
+    );
+    return {
+      drop,
+      elapsedSec: Math.round(elapsedSec),
+      ratePerHour,
+      avgPower,
+      discharging,
+      firstCapacity: first.capacity,
+      lastCapacity: last.capacity,
+      state: last.state,
+    };
+  });
+
+  let drainVerdict = $derived.by(() => {
+    if (!drainStats) return null;
+    if (!drainStats.discharging && drainStats.drop <= 0) {
+      return 'Baterai tidak discharge — cabut charger lalu ulangi untuk uji drain.';
+    }
+    if (drainStats.ratePerHour >= 25) {
+      return `Drain tinggi (estimasi ${drainStats.ratePerHour.toFixed(1)}%/jam). Cek charger/aplikasi berat.`;
+    }
+    if (drainStats.drop <= 0) return 'Belum ada penurunan capacity pada sampel singkat ini.';
+    return `Drain wajar untuk sampel singkat (estimasi ${drainStats.ratePerHour.toFixed(1)}%/jam).`;
+  });
+
+  function stopDrain(): void {
+    if (drainTimer !== null) window.clearTimeout(drainTimer);
+    drainTimer = null;
+    drainRunning = false;
+    drainRemaining = 0;
+  }
+
+  function startDrain(): void {
+    if (drainRunning) return;
+    stopDrain();
+    drainRunning = true;
+    drainError = null;
+    drainSamples = [];
+    const end = Date.now() + drainDuration * 1000;
+    drainRemaining = drainDuration;
+    const tick = async () => {
+      if (!drainRunning) return;
+      try {
+        const sample = await fetchQuickTelemetry();
+        quick = sample;
+        if (!sample.battery.present) {
+          drainError = 'Baterai tidak terdeteksi — uji drain hanya untuk laptop dengan baterai.';
+          stopDrain();
+          return;
+        }
+        drainSamples = [
+          ...drainSamples,
+          {
+            ts: sample.timestamp_ms,
+            capacity: sample.battery.capacity_percent,
+            power: sample.battery.power_w,
+            state: sample.battery.state,
+          },
+        ];
+      } catch (err) {
+        drainError = asMessage(err);
+      }
+      const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      drainRemaining = left;
+      if (Date.now() >= end) {
+        stopDrain();
+        return;
+      }
+      drainTimer = window.setTimeout(() => void tick(), 2000);
+    };
+    void tick();
+  }
+
+  let pingTarget = $state('1.1.1.1');
+  let pingRunning = $state(false);
+  let pingError = $state<string | null>(null);
+  let pingOutput = $state<string | null>(null);
+  let pingSummary = $state<{
+    sent: number;
+    received: number;
+    loss: number;
+    min: number;
+    avg: number;
+    max: number;
+    jitter: number;
+  } | null>(null);
+
+  async function runPing(): Promise<void> {
+    if (pingRunning) return;
+    pingRunning = true;
+    pingError = null;
+    try {
+      const result = await pingHost(pingTarget.trim(), 8);
+      pingOutput = result.output;
+      if (result.status === 'unavailable') {
+        pingError = result.note ?? 'ping tidak tersedia di sistem ini.';
+        pingSummary = null;
+        return;
+      }
+      const times: number[] = [];
+      for (const line of result.output.split('\n')) {
+        const match = line.match(/time[=<]\s*([\d.]+)\s*ms/i);
+        if (match) {
+          const value = Number.parseFloat(match[1]);
+          if (Number.isFinite(value)) times.push(value);
+        }
+      }
+      const sent = 8;
+      const received = times.length;
+      if (received === 0) {
+        pingSummary = null;
+        pingError =
+          result.note ??
+          'Tidak ada balasan ping (host tidak merespons atau akses jaringan ditolak).';
+        return;
+      }
+      const min = Math.min(...times);
+      const max = Math.max(...times);
+      const avg = times.reduce((a, b) => a + b, 0) / received;
+      let jitterSum = 0;
+      for (let i = 1; i < times.length; i += 1) jitterSum += Math.abs(times[i] - times[i - 1]);
+      const jitter = times.length > 1 ? jitterSum / (times.length - 1) : 0;
+      pingSummary = {
+        sent,
+        received,
+        loss: Math.max(0, sent - received),
+        min,
+        avg,
+        max,
+        jitter,
+      };
+    } catch (err) {
+      pingError = asMessage(err);
+      pingSummary = null;
+    } finally {
+      pingRunning = false;
+    }
+  }
+
+  const portChecks = [
+    { id: 'usb-a', label: 'USB-A', hint: 'Colok flashdisk/mouse, pastikan terdeteksi.' },
+    { id: 'usb-c', label: 'USB-C', hint: 'Uji data dan charging di tiap port USB-C.' },
+    { id: 'hdmi', label: 'HDMI / display', hint: 'Sambungkan monitor/TV, cek sinyal gambar.' },
+    { id: 'card', label: 'Card reader', hint: 'Masukkan kartu SD, pastikan terbaca.' },
+    { id: 'audio', label: 'Jack audio', hint: 'Colok headset, tes kiri/kanan lewat audio tone.' },
+    { id: 'wifi', label: 'Stabilitas Wi-Fi', hint: 'Jalankan Ping stability di kartu ping.' },
+    {
+      id: 'bluetooth',
+      label: 'Bluetooth pairing',
+      hint: 'Pair perangkat via pengaturan OS, cek terhubung.',
+    },
+  ];
+  const PORT_KEY = 'gop.testlab.ports';
+
+  function readPortChecks(): Record<string, boolean> {
+    try {
+      if (typeof localStorage === 'undefined') return {};
+      const raw = localStorage.getItem(PORT_KEY);
+      if (!raw) return {};
+      const parsed: unknown = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') return parsed as Record<string, boolean>;
+    } catch {
+      // Fall back to an empty checklist when storage is unavailable or corrupt.
+    }
+    return {};
+  }
+
+  let portDone = $state<Record<string, boolean>>(readPortChecks());
+  let portCount = $derived(portChecks.filter((check) => portDone[check.id]).length);
+
+  function togglePort(id: string): void {
+    portDone = { ...portDone, [id]: !portDone[id] };
+    try {
+      localStorage.setItem(PORT_KEY, JSON.stringify(portDone));
+    } catch {
+      // Storage can be unavailable; the checklist still works this session.
+    }
+  }
+
+  function resetPorts(): void {
+    portDone = {};
+    try {
+      localStorage.removeItem(PORT_KEY);
+    } catch {
+      // Ignore storage failures.
+    }
+  }
+
   function stopAll(): void {
     stopTone();
     stopMic();
     stopCam();
+    stopThermal();
+    stopDrain();
     resetMouseTest();
     pattern = null;
   }
@@ -362,6 +675,9 @@
       loadError = 'Launch the GOP desktop shell to read display and peripheral inventories.';
       return;
     }
+    void fetchQuickTelemetry()
+      .then((value) => (quick = value))
+      .catch(() => undefined);
     return startPolling(async () => {
       try {
         snapshot = await fetchHardwareSnapshot();
@@ -740,6 +1056,262 @@
         </p>
       </section>
     {/if}
+
+    <section class="gop-card">
+      <div class="flex items-center gap-2">
+        <Thermometer size={16} class="text-fg-muted" />
+        <h3 class="gop-section-title">Thermal &amp; fan monitor</h3>
+      </div>
+      <p class="text-fg-muted mt-1 text-xs leading-relaxed">
+        Sampling cepat tiap 1 detik: suhu CPU, usage, clock, dan fan. Untuk melihat throttling,
+        jalankan beban kerja nyata saat monitor aktif. Data tetap lokal.
+      </p>
+      <div class="mt-3 flex flex-wrap items-center gap-2">
+        {#each [30, 60] as seconds (seconds)}
+          <button
+            type="button"
+            class="gop-btn px-2 py-1 text-[11px] {thermalDuration === seconds
+              ? 'gop-btn-primary'
+              : ''}"
+            onclick={() => (thermalDuration = seconds)}
+            disabled={thermalRunning}
+          >
+            {seconds}s
+          </button>
+        {/each}
+        {#if thermalRunning}
+          <button type="button" class="gop-btn text-xs" onclick={stopThermal}>
+            <Square size={13} /> Stop ({thermalRemaining}s)
+          </button>
+        {:else}
+          <button type="button" class="gop-btn-primary text-xs" onclick={startThermal}>
+            <Play size={13} /> Mulai monitor
+          </button>
+        {/if}
+      </div>
+      {#if quick}
+        <div class="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+          <div class="gop-card-tight">
+            <p class="gop-label">Suhu CPU</p>
+            <p class="text-fg mt-1 text-base font-semibold">
+              {quick.cpu_temperature_c !== null ? `${quick.cpu_temperature_c.toFixed(1)} °C` : '—'}
+            </p>
+          </div>
+          <div class="gop-card-tight">
+            <p class="gop-label">Usage</p>
+            <p class="text-fg mt-1 text-base font-semibold">
+              {quick.cpu_usage_percent.toFixed(0)}%
+            </p>
+          </div>
+          <div class="gop-card-tight">
+            <p class="gop-label">Clock</p>
+            <p class="text-fg mt-1 text-base font-semibold">
+              {quick.cpu_current_mhz !== null
+                ? `${(quick.cpu_current_mhz / 1000).toFixed(2)} GHz`
+                : '—'}
+            </p>
+          </div>
+          <div class="gop-card-tight">
+            <p class="gop-label">Fan</p>
+            <p class="text-fg mt-1 text-xs font-medium">
+              {quick.fans.length
+                ? quick.fans.map((fan) => `${fan.label} ${fan.rpm} RPM`).join(' · ')
+                : 'Tidak diekspos'}
+            </p>
+          </div>
+        </div>
+      {/if}
+      {#if thermalError}<p class="text-danger mt-2 text-sm">{thermalError}</p>{/if}
+      {#if thermalStats}
+        <div class="border-border bg-surface-muted/40 mt-3 rounded-lg border p-3 text-xs">
+          <p class="text-fg font-medium">
+            {thermalStats.count} sampel · min {thermalStats.min.toFixed(1)} °C · avg {thermalStats.avg.toFixed(
+              1,
+            )} °C · max {thermalStats.max.toFixed(1)} °C · peak load {thermalStats.peakUsage.toFixed(
+              0,
+            )}%
+          </p>
+          {#if thermalStats.throttling}
+            <p class="text-danger mt-1">
+              Indikasi thermal throttling: clock {((thermalStats.ratio ?? 0) * 100).toFixed(0)}%
+              dari max saat load tinggi.
+            </p>
+          {:else}
+            <p class="text-fg-muted mt-1">Tidak ada indikasi throttling jelas pada sampel ini.</p>
+          {/if}
+        </div>
+      {/if}
+    </section>
+
+    <section class="gop-card">
+      <div class="flex items-center gap-2">
+        <BatteryCharging size={16} class="text-fg-muted" />
+        <h3 class="gop-section-title">Battery drain test</h3>
+      </div>
+      <p class="text-fg-muted mt-1 text-xs leading-relaxed">
+        Sampling baterai tiap 2 detik. Cabut charger untuk hasil drain; sampel pendek hanya indikasi
+        awal, bukan pengganti uji pemakaian berjam-jam.
+      </p>
+      <div class="mt-3 flex flex-wrap items-center gap-2">
+        {#each [30, 60, 120] as seconds (seconds)}
+          <button
+            type="button"
+            class="gop-btn px-2 py-1 text-[11px] {drainDuration === seconds
+              ? 'gop-btn-primary'
+              : ''}"
+            onclick={() => (drainDuration = seconds)}
+            disabled={drainRunning}
+          >
+            {seconds}s
+          </button>
+        {/each}
+        {#if drainRunning}
+          <button type="button" class="gop-btn text-xs" onclick={stopDrain}>
+            <Square size={13} /> Stop ({drainRemaining}s)
+          </button>
+        {:else}
+          <button type="button" class="gop-btn-primary text-xs" onclick={startDrain}>
+            <Play size={13} /> Mulai drain test
+          </button>
+        {/if}
+      </div>
+      {#if quick?.battery.present}
+        <div class="text-fg-muted mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+          <span class="text-fg font-semibold">
+            {quick.battery.capacity_percent !== null
+              ? `${quick.battery.capacity_percent.toFixed(0)}%`
+              : 'Capacity —'}
+          </span>
+          {#if quick.battery.power_w !== null}
+            <span>{quick.battery.power_w.toFixed(2)} W</span>
+          {/if}
+          {#if quick.battery.state}<span>{quick.battery.state}</span>{/if}
+          {#if quick.battery.voltage_v !== null}
+            <span>{quick.battery.voltage_v.toFixed(2)} V</span>
+          {/if}
+        </div>
+      {/if}
+      {#if drainError}<p class="text-danger mt-2 text-sm">{drainError}</p>{/if}
+      {#if drainStats}
+        <div class="border-border bg-surface-muted/40 mt-3 rounded-lg border p-3 text-xs">
+          <p class="text-fg font-medium">
+            {drainStats.firstCapacity.toFixed(0)}% → {drainStats.lastCapacity.toFixed(0)}% dalam
+            {drainStats.elapsedSec}s · avg power
+            {drainStats.avgPower !== null ? `${drainStats.avgPower.toFixed(2)} W` : '—'}
+          </p>
+          {#if drainVerdict}<p class="text-fg-muted mt-1">{drainVerdict}</p>{/if}
+        </div>
+      {/if}
+    </section>
+
+    <section class="gop-card lg:col-span-2">
+      <div class="flex items-center gap-2">
+        <Wifi size={16} class="text-fg-muted" />
+        <h3 class="gop-section-title">Ping stability</h3>
+      </div>
+      <p class="text-fg-muted mt-1 text-xs leading-relaxed">
+        kirim 8 paket ICMP untuk cek latency, jitter, dan packet loss Wi-Fi/jaringan. Hasil
+        bergantung pada akses jaringan dan host tujuan.
+      </p>
+      <div class="mt-3 flex flex-wrap items-center gap-2">
+        <input
+          class="gop-input w-56"
+          bind:value={pingTarget}
+          placeholder="1.1.1.1 atau hostname"
+          aria-label="Ping target"
+        />
+        <button
+          type="button"
+          class="gop-btn-primary text-xs"
+          onclick={() => void runPing()}
+          disabled={pingRunning || !isTauriRuntime()}
+        >
+          <Play size={13} />
+          {pingRunning ? 'Mengukur…' : 'Test ping (8x)'}
+        </button>
+      </div>
+      {#if pingError}<p class="text-danger mt-2 text-sm">{pingError}</p>{/if}
+      {#if pingSummary}
+        <div class="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-5">
+          <div class="gop-card-tight">
+            <p class="gop-label">Average</p>
+            <p class="text-fg mt-1 text-base font-semibold">{pingSummary.avg.toFixed(1)} ms</p>
+          </div>
+          <div class="gop-card-tight">
+            <p class="gop-label">Min / Max</p>
+            <p class="text-fg mt-1 text-sm font-semibold">
+              {pingSummary.min.toFixed(1)} / {pingSummary.max.toFixed(1)} ms
+            </p>
+          </div>
+          <div class="gop-card-tight">
+            <p class="gop-label">Jitter</p>
+            <p class="text-fg mt-1 text-base font-semibold">{pingSummary.jitter.toFixed(1)} ms</p>
+          </div>
+          <div class="gop-card-tight">
+            <p class="gop-label">Loss</p>
+            <p class="text-fg mt-1 text-base font-semibold">
+              {pingSummary.loss}/{pingSummary.sent}
+            </p>
+          </div>
+          <div class="gop-card-tight">
+            <p class="gop-label">Received</p>
+            <p class="text-fg mt-1 text-base font-semibold">{pingSummary.received}</p>
+          </div>
+        </div>
+      {/if}
+      {#if pingOutput}
+        <details class="mt-2">
+          <summary class="text-fg-muted cursor-pointer text-xs">Raw output</summary>
+          <pre
+            class="text-fg-muted mt-2 overflow-x-auto font-mono text-[11px] whitespace-pre-wrap">{pingOutput}</pre>
+        </details>
+      {/if}
+    </section>
+
+    <section class="gop-card lg:col-span-2">
+      <div class="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <div class="flex items-center gap-2">
+            <ClipboardCheck size={16} class="text-fg-muted" />
+            <h3 class="gop-section-title">Guided port &amp; connectivity check</h3>
+          </div>
+          <p class="text-fg-muted mt-1 text-xs leading-relaxed">
+            Centang setelah mencoba perangkat nyata di tiap port. Progres tersimpan lokal di
+            perangkat ini.
+          </p>
+        </div>
+        <span class="text-fg-muted font-mono text-xs">{portCount}/{portChecks.length} selesai</span>
+      </div>
+      <div class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {#each portChecks as check (check.id)}
+          <button
+            type="button"
+            class="flex items-start gap-2 rounded-lg border-2 p-3 text-left transition-colors {portDone[
+              check.id
+            ]
+              ? 'border-accent bg-accent/10'
+              : 'border-border bg-surface-muted/40 hover:bg-surface-muted'}"
+            onclick={() => togglePort(check.id)}
+            aria-pressed={!!portDone[check.id]}
+          >
+            <span
+              class="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded border-2 border-current"
+            >
+              {#if portDone[check.id]}<Check size={11} />{/if}
+            </span>
+            <span>
+              <span class="text-fg block text-sm font-medium">{check.label}</span>
+              <span class="text-fg-muted mt-0.5 block text-[11px] leading-relaxed">
+                {check.hint}
+              </span>
+            </span>
+          </button>
+        {/each}
+      </div>
+      <button type="button" class="gop-btn mt-3 text-xs" onclick={resetPorts}>
+        Reset checklist
+      </button>
+    </section>
 
     {#if snapshot}
       <section class="gop-card lg:col-span-2">

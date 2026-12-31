@@ -5,6 +5,7 @@
 //! when the kernel exposes one. Online catalog matching is intentionally
 //! reported as `Unavailable` until a signed catalog is configured.
 
+use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
@@ -91,15 +92,44 @@ fn pci_class_label(code: &str) -> String {
     }
 }
 
-fn pci_name(bdf: &str) -> Option<String> {
-    let output = run_limited("lspci", &["-s", bdf, "-nn"], 4)?;
-    if !output.0 {
-        return None;
+fn normalize_bdf(bdf: &str) -> String {
+    let lower = bdf.trim().to_ascii_lowercase();
+    if let Some((prefix, rest)) = lower.split_once(':') {
+        if prefix.len() == 4 && prefix.chars().all(|c| c.is_ascii_hexdigit()) {
+            return rest.to_string();
+        }
     }
-    output.1.lines().next().and_then(clean_lspci_name)
+    lower
+}
+
+/// Parses `lspci -nn` output into a BDF -> device name map so the driver scan
+/// spawns at most one process instead of one per PCI device.
+fn parse_lspci_names(text: &str) -> HashMap<String, String> {
+    let mut map = HashMap::new();
+    for line in text.lines() {
+        let Some((bdf, _)) = line.split_once(' ') else {
+            continue;
+        };
+        let key = normalize_bdf(bdf);
+        if key.is_empty() || key.contains(' ') {
+            continue;
+        }
+        if let Some(name) = clean_lspci_name(line) {
+            map.insert(key, name);
+        }
+    }
+    map
+}
+
+fn lspci_names() -> HashMap<String, String> {
+    match run_limited("lspci", &["-nn"], 4) {
+        Some((true, text)) => parse_lspci_names(&text),
+        _ => HashMap::new(),
+    }
 }
 
 fn scan_pci() -> Vec<DriverDevice> {
+    let pci_names = lspci_names();
     let mut devices = Vec::new();
     let Ok(entries) = fs::read_dir("/sys/bus/pci/devices") else {
         return devices;
@@ -141,13 +171,16 @@ fn scan_pci() -> Vec<DriverDevice> {
                 })
             })
             .filter(|name| !name.is_empty());
-        let name = pci_name(&id).unwrap_or_else(|| {
-            format!(
-                "PCI device {}:{}",
-                vendor_id.as_deref().unwrap_or("????"),
-                device_id.as_deref().unwrap_or("????")
-            )
-        });
+        let name = pci_names
+            .get(&normalize_bdf(&id))
+            .cloned()
+            .unwrap_or_else(|| {
+                format!(
+                    "PCI device {}:{}",
+                    vendor_id.as_deref().unwrap_or("????"),
+                    device_id.as_deref().unwrap_or("????")
+                )
+            });
         let module_version = driver.as_deref().and_then(driver_version);
         let mut notes = Vec::new();
         if driver.is_none() {
@@ -270,6 +303,22 @@ mod tests {
     fn maps_pci_classes() {
         assert_eq!(pci_class_label("030000"), "Display controller (0x030000)");
         assert_eq!(pci_class_label(""), "PCI device");
+    }
+
+    #[test]
+    fn parses_batch_lspci_names_with_domain_normalization() {
+        let text = "00:02.0 VGA compatible controller [0300]: Intel Corporation UHD Graphics [8086:3e9b] (rev 02)\n0000:00:1f.3 Audio device [0403]: Intel Corporation Cannon Lake [8086:a348]\n";
+        let map = parse_lspci_names(text);
+        assert_eq!(normalize_bdf("0000:00:02.0"), "00:02.0");
+        assert_eq!(normalize_bdf("00:02.0"), "00:02.0");
+        assert_eq!(
+            map.get("00:02.0").map(String::as_str),
+            Some("Intel Corporation UHD Graphics")
+        );
+        assert_eq!(
+            map.get("00:1f.3").map(String::as_str),
+            Some("Intel Corporation Cannon Lake")
+        );
     }
 
     #[test]

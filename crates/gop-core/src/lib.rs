@@ -12,6 +12,7 @@ pub mod firmware;
 pub mod maintenance;
 pub mod paths;
 pub mod qc;
+pub mod realtime;
 pub mod security;
 pub mod storage;
 mod sysutil;

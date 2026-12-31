@@ -656,10 +656,21 @@ fn build_fingerprint(hardware: &crate::HardwareSnapshot, created_at_ms: u64) -> 
 /// security checks, driver coverage, firmware identity, and ownership hints.
 pub fn laptop_checkup() -> CheckupReport {
     let generated_at_ms = now_ms();
-    let hardware = hardware_snapshot();
-    let audit = run_security_audit();
-    let drivers = scan_drivers();
-    let perf = new_performance_collector().sample();
+    // Hardware, security, driver, and performance collectors are independent.
+    // Running them concurrently keeps the one-click checkup fast even when
+    // several OS utilities take tens of milliseconds each.
+    let (hardware, audit, drivers, perf) = std::thread::scope(|scope| {
+        let hardware = scope.spawn(hardware_snapshot);
+        let audit = scope.spawn(run_security_audit);
+        let drivers = scope.spawn(scan_drivers);
+        let perf = scope.spawn(|| new_performance_collector().sample());
+        (
+            hardware.join().expect("hardware snapshot task panicked"),
+            audit.join().expect("security audit task panicked"),
+            drivers.join().expect("driver scan task panicked"),
+            perf.join().expect("performance sample task panicked"),
+        )
+    });
     let mut items = Vec::new();
 
     // Storage usage.

@@ -268,6 +268,32 @@ export interface SensorReadings {
   note: string | null;
 }
 
+export interface QuickBattery {
+  present: boolean;
+  capacity_percent: number | null;
+  state: string | null;
+  power_w: number | null;
+  voltage_v: number | null;
+  health_percent: number | null;
+  cycle_count: number | null;
+  energy_full_wh: number | null;
+}
+
+export interface QuickFan {
+  label: string;
+  rpm: number;
+}
+
+export interface QuickTelemetry {
+  timestamp_ms: number;
+  battery: QuickBattery;
+  cpu_temperature_c: number | null;
+  cpu_usage_percent: number;
+  cpu_current_mhz: number | null;
+  cpu_max_mhz: number | null;
+  fans: QuickFan[];
+}
+
 export interface PerformanceSnapshot {
   timestamp_ms: number;
   cpu: CpuPerformance;
