@@ -31,6 +31,7 @@ export type NavIcon =
   | 'plugins'
   | 'reports'
   | 'updates'
+  | 'checkup'
   | 'activation'
   | 'settings';
 
@@ -238,12 +239,12 @@ export const navItems: readonly NavItem[] = [
   {
     id: 'driver-manager',
     label: 'Driver Manager',
-    tabLabel: 'Driver Manager',
+    tabLabel: 'Firmware',
     group: 'Drivers',
     icon: 'driver-manager',
     phase: 'Phase 9–11',
     summary:
-      'Installed versus recommended drivers with source, compatibility, confidence, and explicit approval before install.',
+      'Signed firmware updates from fwupd/LVFS. Check automatically, then download and install in-app with explicit confirmation.',
   },
   {
     id: 'driver-history',
@@ -322,6 +323,16 @@ export const navItems: readonly NavItem[] = [
     phase: 'Phase 14',
     summary:
       'Signed plugins with declared permissions, publisher metadata, and automatic disable on invalid metadata.',
+  },
+  {
+    id: 'checkup',
+    label: 'Laptop Checkup',
+    tabLabel: 'Checkup',
+    group: 'System',
+    icon: 'checkup',
+    phase: 'Phase 11',
+    summary:
+      'One-click read-only health check for storage, memory, temperature, battery, security, drivers, and firmware.',
   },
   {
     id: 'reports',
@@ -423,7 +434,7 @@ export const navSections: readonly NavSection[] = [
     key: 'system',
     label: 'System',
     icon: 'settings',
-    itemIds: ['reports', 'plugins', 'updates', 'activation', 'settings'],
+    itemIds: ['checkup', 'reports', 'plugins', 'updates', 'activation', 'settings'],
   },
 ];
 

@@ -425,6 +425,16 @@
       <section class="gop-card">
         <h2 class="gop-section-title">Quick actions</h2>
         <div class="mt-3 flex flex-wrap gap-2">
+          <button type="button" class="gop-btn text-xs" onclick={() => onNavigate('checkup')}>
+            Laptop checkup
+          </button>
+          <button
+            type="button"
+            class="gop-btn text-xs"
+            onclick={() => onNavigate('driver-manager')}
+          >
+            Firmware updates
+          </button>
           <button type="button" class="gop-btn text-xs" onclick={() => onNavigate('test-lab')}>
             Test keyboard, display &amp; audio
           </button>

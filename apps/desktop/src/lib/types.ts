@@ -531,3 +531,71 @@ export interface ActivationRunResult {
   summary: string;
   notes: string[];
 }
+
+// Laptop checkup
+
+export interface CheckupItem {
+  id: string;
+  label: string;
+  status: ComponentStatus;
+  value: string;
+  detail: string;
+  advice: string | null;
+  action_view: string | null;
+  action_label: string | null;
+}
+
+export interface CheckupReport {
+  generated_at_ms: number;
+  score: number;
+  status: ComponentStatus;
+  verdict: string;
+  headline: string;
+  device_name: string;
+  items: CheckupItem[];
+  notes: string[];
+}
+
+// Firmware updates (fwupd / LVFS)
+
+export interface FirmwareUpdate {
+  id: string;
+  name: string;
+  vendor: string | null;
+  current_version: string | null;
+  latest_version: string | null;
+  size_bytes: number | null;
+  summary: string | null;
+  description: string | null;
+  requires_reboot: boolean;
+  install_duration_seconds: number | null;
+}
+
+export interface FirmwareStatus {
+  available: boolean;
+  status: ComponentStatus;
+  summary: string;
+  backend: string;
+  backend_version: string | null;
+  updates: FirmwareUpdate[];
+  checked_at_ms: number;
+  notes: string[];
+}
+
+export interface FirmwareRefreshResult {
+  refreshed: boolean;
+  summary: string;
+  output: string;
+  duration_ms: number;
+  notes: string[];
+}
+
+export interface FirmwareInstallResult {
+  device_id: string;
+  name: string;
+  success: boolean;
+  output: string;
+  duration_ms: number;
+  summary: string;
+  notes: string[];
+}

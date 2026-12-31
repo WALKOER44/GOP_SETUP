@@ -8,7 +8,13 @@
 use std::sync::{Arc, Mutex};
 
 use gop_core::activation::{ActivationRunResult, ActivationStatus};
+use gop_core::checkup::{laptop_checkup, CheckupReport};
 use gop_core::drivers::{scan_drivers as scan_drivers_core, DriverScan};
+use gop_core::firmware::{
+    firmware_status as firmware_status_core, install_firmware_update as install_firmware_core,
+    refresh_firmware_metadata as refresh_firmware_core, FirmwareInstallResult,
+    FirmwareRefreshResult, FirmwareStatus,
+};
 use gop_core::maintenance::{
     AppList, DiagnosisReport, NetToolResult, PluginList, RescueStatus, UpdateStatus,
 };
@@ -108,6 +114,33 @@ async fn delete_cleanup_candidates(
 #[tauri::command]
 async fn scan_drivers() -> Result<DriverScan, GopError> {
     run_blocking(scan_drivers_core).await
+}
+
+/// Runs a read-only one-click laptop checkup with plain-language findings.
+#[tauri::command]
+async fn get_checkup() -> Result<CheckupReport, GopError> {
+    run_blocking(laptop_checkup).await
+}
+
+/// Lists available signed firmware updates reported by fwupd (read-only).
+#[tauri::command]
+async fn get_firmware_status() -> Result<FirmwareStatus, GopError> {
+    run_blocking(firmware_status_core).await
+}
+
+/// Refreshes signed firmware metadata from enabled remotes after approval.
+#[tauri::command(rename_all = "snake_case")]
+async fn refresh_firmware_metadata(confirm: bool) -> Result<FirmwareRefreshResult, GopError> {
+    run_blocking(move || refresh_firmware_core(confirm)).await?
+}
+
+/// Downloads, verifies, and installs one allowlisted firmware update.
+#[tauri::command(rename_all = "snake_case")]
+async fn install_firmware_update(
+    device_id: String,
+    confirm: bool,
+) -> Result<FirmwareInstallResult, GopError> {
+    run_blocking(move || install_firmware_core(&device_id, confirm)).await?
 }
 
 /// Runs read-only local security checks.
@@ -210,6 +243,10 @@ pub fn run() {
             scan_cleanup,
             delete_cleanup_candidates,
             scan_drivers,
+            get_checkup,
+            get_firmware_status,
+            refresh_firmware_metadata,
+            install_firmware_update,
             run_security_audit,
             analyze_file,
             generate_report,

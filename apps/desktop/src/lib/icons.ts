@@ -28,6 +28,7 @@ import {
   Settings,
   ShieldCheck,
   Sparkles,
+  Stethoscope,
   Trash,
   Workflow,
   Wrench,
@@ -68,6 +69,7 @@ export const navIcons: Record<NavIcon, IconComponent> = {
   plugins: Puzzle,
   reports: FileText,
   updates: RefreshCw,
+  checkup: Stethoscope,
   activation: KeyRound,
   settings: Settings,
 };

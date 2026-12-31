@@ -15,7 +15,9 @@
     type NavSection,
   } from './lib/nav';
   import ActivationView from './lib/views/ActivationView.svelte';
+  import CheckupView from './lib/views/CheckupView.svelte';
   import DashboardView from './lib/views/DashboardView.svelte';
+  import DriverManagerView from './lib/views/DriverManagerView.svelte';
   import DriversView from './lib/views/DriversView.svelte';
   import HardwareView from './lib/views/HardwareView.svelte';
   import MaintenanceView from './lib/views/MaintenanceView.svelte';
@@ -161,7 +163,7 @@
     ) {
       return 'storage';
     }
-    if (['driver-scan', 'driver-manager', 'driver-history'].includes(id)) return 'drivers';
+    if (['driver-scan', 'driver-history'].includes(id)) return 'drivers';
     if (['apps', 'network-lab', 'fix-center', 'rescue-center', 'assistant'].includes(id)) {
       return 'maintenance';
     }
@@ -244,8 +246,12 @@
               <RelationshipView />
             {:else if ['storage-overview', 'space-analyzer', 'folder-explorer', 'large-files', 'duplicates', 'cleanup'].includes(activeItem.id)}
               <StorageView item={activeItem} />
-            {:else if ['driver-scan', 'driver-manager', 'driver-history'].includes(activeItem.id)}
+            {:else if ['driver-scan', 'driver-history'].includes(activeItem.id)}
               <DriversView item={activeItem} />
+            {:else if activeItem.id === 'driver-manager'}
+              <DriverManagerView />
+            {:else if activeItem.id === 'checkup'}
+              <CheckupView onNavigate={selectItem} />
             {:else if ['apps', 'network-lab', 'fix-center', 'rescue-center', 'assistant'].includes(activeItem.id)}
               <MaintenanceView item={activeItem} />
             {:else if activeItem.id === 'security-center'}

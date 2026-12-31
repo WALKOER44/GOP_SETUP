@@ -3,6 +3,34 @@
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versi mengikuti
 `Cargo.toml` workspace dan `apps/desktop/package.json`.
 
+## [Unreleased] — Laptop Checkup & Signed Firmware Updates (fwupd/LVFS)
+
+### Added
+
+- **Laptop Checkup** (`CheckupView` + `gop-core::checkup`): pengecekan kesehatan laptop sekali klik
+  yang sepenuhnya read-only — storage, memori, suhu CPU, kesehatan & siklus baterai, audit keamanan
+  lokal, cakupan driver kernel, dan identitas firmware/BIOS. Menghasilkan skor 0–100, verdict,
+  checklist temuan berbahasa awam, saran tindakan, dan tombol langsung ke halaman terkait.
+- **Driver Manager** (`DriverManagerView` + `gop-core::firmware`): integrasi firmware bertanda tangan
+  melalui `fwupd`/LVFS, ringan dan tanpa katalog karangan:
+  - Auto-check read-only saat halaman dibuka (bisa dimatikan, tersimpan di `localStorage`) plus
+    polling santai 120 detik; tidak pernah mengunduh atau memasang otomatis.
+  - Daftar update firmware: nama device, vendor, versi terpasang → versi terbaru, ukuran, durasi
+    estimasi, info reboot, deskripsi rilis dari metadata bertanda tangan.
+  - **Refresh metadata** dengan panel konfirmasi eksplisit (kontak jaringan ke remote fwupd/LVFS,
+    metadata diverifikasi tanda tangan oleh fwupd).
+  - **Download & install** di dalam aplikasi dengan konfirmasi eksplisit, allowlist device ID dari
+    daftar update aktif, validasi ketat ID, serta `LoadingState` bertahap (unduh → verifikasi
+    tanda tangan/checksum → instal). Tanpa shell bebas; `PermissionRequired` dilaporkan jujur bila
+    polkit meminta otorisasi.
+  - Status jujur saat `fwupd` tidak terpasang atau metadata lokal belum ada ("no cached metadata").
+- **Tauri commands**: `get_checkup`, `get_firmware_status`, `refresh_firmware_metadata`,
+  `install_firmware_update` (command terakhir wajib `confirm: true`).
+- **Navigasi & Dashboard**: item baru "Laptop Checkup" di grup System, routing Driver Manager ke
+  halaman firmware, dan quick action "Laptop checkup" + "Firmware updates" di Dashboard.
+- **Unit test**: checkup (skor/checklist inti), parser JSON `fwupdmgr` (kosong, bare array, rilis,
+  field hilang), validasi device ID, dan kewajiban konfirmasi.
+
 ## [Unreleased] — Polished Loading States for Scans & Driver Actions
 
 ### Added

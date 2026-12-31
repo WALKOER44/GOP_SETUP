@@ -6,7 +6,9 @@
 
 pub mod activation;
 pub mod app_info;
+pub mod checkup;
 pub mod drivers;
+pub mod firmware;
 pub mod maintenance;
 pub mod paths;
 pub mod security;

@@ -6,11 +6,15 @@ import type {
   AppInfo,
   AppList,
   CleanupResult,
+  CheckupReport,
   CleanupScan,
   DiagnosisReport,
   DriverScan,
   DuplicateReport,
   FileAnalysis,
+  FirmwareInstallResult,
+  FirmwareRefreshResult,
+  FirmwareStatus,
   HardwareSnapshot,
   NetToolResult,
   PerformanceSnapshot,
@@ -155,3 +159,29 @@ export const refreshActivationStatus = async (): Promise<ActivationStatus> => {
 };
 export const runActivationMethod = (method: string, confirm: boolean) =>
   call<ActivationRunResult>('run_activation_method', { method, confirm });
+
+export const fetchCheckup = () => call<CheckupReport>('get_checkup');
+
+export const fetchFirmwareStatus = () =>
+  cached('firmware_status', 10000, () => call<FirmwareStatus>('get_firmware_status'), 60000);
+export const refreshFirmwareStatus = async (): Promise<FirmwareStatus> => {
+  const value = await call<FirmwareStatus>('get_firmware_status');
+  cache.set('firmware_status', { value, at: Date.now() });
+  return value;
+};
+export const refreshFirmwareMetadata = async (confirm: boolean): Promise<FirmwareRefreshResult> => {
+  const result = await call<FirmwareRefreshResult>('refresh_firmware_metadata', { confirm });
+  cache.delete('firmware_status');
+  return result;
+};
+export const installFirmwareUpdate = async (
+  deviceId: string,
+  confirm: boolean,
+): Promise<FirmwareInstallResult> => {
+  const result = await call<FirmwareInstallResult>('install_firmware_update', {
+    device_id: deviceId,
+    confirm,
+  });
+  cache.delete('firmware_status');
+  return result;
+};
