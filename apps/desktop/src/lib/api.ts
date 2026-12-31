@@ -19,6 +19,8 @@ import type {
   NetToolResult,
   PerformanceSnapshot,
   PluginList,
+  QcReportInput,
+  QcReportResult,
   ReportResult,
   RescueStatus,
   RuntimePaths,
@@ -134,6 +136,9 @@ export const runSecurityAudit = () =>
 export const analyzeFile = (path: string) => call<FileAnalysis>('analyze_file', { path });
 export const generateReport = (format: 'json' | 'html', redact: boolean) =>
   call<ReportResult>('generate_report', { format, redact });
+
+export const exportQcReport = (input: QcReportInput) =>
+  call<QcReportResult>('export_qc_report', { input });
 
 export const listApps = () => cached('list_apps', 15000, () => call<AppList>('list_apps'), 120000);
 export const pingHost = (host: string, count: number) =>

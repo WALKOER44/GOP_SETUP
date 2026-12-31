@@ -1,13 +1,24 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import { Check, Copy, Info, RefreshCw, Stethoscope } from '@lucide/svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
+  import {
+    Camera,
+    Check,
+    Copy,
+    FileText,
+    Info,
+    QrCode,
+    RefreshCw,
+    Stethoscope,
+    Trash2,
+    X,
+  } from '@lucide/svelte';
 
-  import { asMessage, fetchCheckup, isTauriRuntime } from '../api';
+  import { asMessage, exportQcReport, fetchCheckup, isTauriRuntime } from '../api';
   import LoadingState from '../components/LoadingState.svelte';
   import RingGauge from '../components/RingGauge.svelte';
   import StatusBadge from '../components/StatusBadge.svelte';
   import { formatTimestamp } from '../format';
-  import type { CheckupItem, CheckupReport } from '../types';
+  import type { CheckupItem, CheckupReport, QcReportInput } from '../types';
 
   interface Props {
     onNavigate: (id: string) => void;
@@ -155,6 +166,197 @@
     return lines.join('\n');
   }
 
+  // Guided Photo QC (camera captures stay local in memory until export).
+  interface PhotoStep {
+    id: string;
+    label: string;
+    tip: string;
+  }
+
+  const photoSteps: PhotoStep[] = [
+    {
+      id: 'engsel',
+      label: 'Engsel',
+      tip: 'Foto kedua engsel kiri dan kanan saat layar dibuka ±90°. Cek celah, bengkok, atau retak.',
+    },
+    {
+      id: 'sudut',
+      label: 'Sudut chassis',
+      tip: 'Foto keempat sudut bodi. Perhatikan penyok, retak, atau celah casing.',
+    },
+    {
+      id: 'baut',
+      label: 'Baut stripped',
+      tip: 'Foto baut casing. Pastikan kepala baut tidak dol/stripped dan tidak ada bekas bongkar.',
+    },
+    {
+      id: 'segel',
+      label: 'Segel garansi',
+      tip: 'Foto segel/stiker garansi. Segel sobek atau utuh bisa memengaruhi klaim servis.',
+    },
+    {
+      id: 'bawah',
+      label: 'Bagian bawah',
+      tip: 'Foto seluruh bagian bawah: kaki karet, ventilasi, dan label seri perangkat.',
+    },
+  ];
+
+  let photos = $state<Record<string, string>>({});
+  let activePhoto = $state<string | null>(null);
+  let camStream: MediaStream | null = null;
+  let camError = $state<string | null>(null);
+  let videoEl = $state<HTMLVideoElement | null>(null);
+  let exporting = $state(false);
+  let exportError = $state<string | null>(null);
+  let exportResult = $state<{ path: string; qr: boolean; photos: number } | null>(null);
+  let copiedPath = $state(false);
+
+  let activeStep = $derived(
+    activePhoto ? (photoSteps.find((step) => step.id === activePhoto) ?? null) : null,
+  );
+  let capturedCount = $derived(photoSteps.filter((step) => photos[step.id]).length);
+
+  function stopCamera(): void {
+    camStream?.getTracks().forEach((track) => track.stop());
+    camStream = null;
+    if (videoEl) videoEl.srcObject = null;
+  }
+
+  function closePhoto(): void {
+    stopCamera();
+    activePhoto = null;
+    camError = null;
+  }
+
+  async function openPhoto(stepId: string): Promise<void> {
+    stopCamera();
+    camError = null;
+    activePhoto = stepId;
+    try {
+      if (typeof navigator.mediaDevices?.getUserMedia !== 'function') {
+        camError = 'Kamera tidak tersedia di webview ini.';
+        return;
+      }
+      await tick();
+      camStream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 1280 }, height: { ideal: 960 } },
+        audio: false,
+      });
+      if (videoEl) {
+        videoEl.srcObject = camStream;
+        await videoEl.play().catch(() => undefined);
+      }
+    } catch (err) {
+      stopCamera();
+      camError = asMessage(err);
+    }
+  }
+
+  function capturePhoto(): void {
+    if (!activePhoto || !videoEl || videoEl.videoWidth === 0) {
+      camError = 'Belum ada frame kamera. Tunggu preview muncul lalu coba lagi.';
+      return;
+    }
+    const maxWidth = 1280;
+    const scale = Math.min(1, maxWidth / videoEl.videoWidth);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(videoEl.videoWidth * scale);
+    canvas.height = Math.round(videoEl.videoHeight * scale);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      camError = 'Canvas 2D tidak tersedia di webview ini.';
+      return;
+    }
+    ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+    photos = { ...photos, [activePhoto]: canvas.toDataURL('image/jpeg', 0.78) };
+    closePhoto();
+  }
+
+  function removePhoto(stepId: string): void {
+    const next = { ...photos };
+    delete next[stepId];
+    photos = next;
+  }
+
+  function buildExportInput(data: CheckupReport): QcReportInput {
+    const roleVerdict =
+      role === 'pembeli'
+        ? `Vonis: ${buyerVerdict.label}`
+        : role === 'toko'
+          ? `Grade ${storeGrade}`
+          : 'Teknisi — raw log';
+    const flags = redFlags.map((flag) => `${flag.label}: ${flag.detail}`);
+    const checklist = visibleItems.map(
+      (item) => `[${item.status}] ${item.label}: ${item.value} — ${item.detail}`,
+    );
+    const batteryLine = data.battery.present
+      ? [
+          data.battery.health_percent !== null
+            ? `health ${data.battery.health_percent.toFixed(1)}%`
+            : null,
+          data.battery.wear_percent !== null
+            ? `wear ${data.battery.wear_percent.toFixed(1)}%`
+            : null,
+          data.battery.cycle_count !== null ? `${data.battery.cycle_count} cycles` : null,
+          data.battery.state ? `state ${data.battery.state}` : null,
+          data.battery.power_w !== null ? `${data.battery.power_w.toFixed(2)} W` : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : null;
+    return {
+      role,
+      role_verdict: roleVerdict,
+      device_name: data.device_name,
+      score: data.score,
+      verdict: data.verdict,
+      headline: data.headline,
+      fingerprint: data.fingerprint,
+      generated_at_ms: data.generated_at_ms,
+      generated_label: formatTimestamp(data.generated_at_ms),
+      battery_line: batteryLine && batteryLine.length > 0 ? batteryLine : null,
+      red_flags: flags,
+      checklist,
+      notes: data.notes,
+      photos: photoSteps
+        .filter((step) => photos[step.id])
+        .map((step) => ({ label: step.label, data_url: photos[step.id] })),
+    };
+  }
+
+  async function exportReport(): Promise<void> {
+    if (!report) return;
+    exporting = true;
+    exportError = null;
+    try {
+      const result = await exportQcReport(buildExportInput(report));
+      exportResult = {
+        path: result.path,
+        qr: result.qr_available,
+        photos: result.photos_included,
+      };
+    } catch (err) {
+      exportError = asMessage(err);
+    } finally {
+      exporting = false;
+    }
+  }
+
+  async function copyReportPath(): Promise<void> {
+    if (!exportResult) return;
+    try {
+      await navigator.clipboard.writeText(exportResult.path);
+      copiedPath = true;
+      window.setTimeout(() => (copiedPath = false), 1800);
+    } catch {
+      exportError = 'Clipboard tidak tersedia; salin path laporan secara manual.';
+    }
+  }
+
+  onDestroy(() => {
+    stopCamera();
+  });
+
   async function copySummary(): Promise<void> {
     if (!report) return;
     try {
@@ -182,6 +384,18 @@
       {#if report}
         <button type="button" class="gop-btn text-xs" onclick={() => void copySummary()}>
           {#if copied}<Check size={13} /> Ringkasan tersalin{:else}<Copy size={13} /> Copy ringkasan QC{/if}
+        </button>
+        <button
+          type="button"
+          class="gop-btn-primary text-xs"
+          onclick={() => void exportReport()}
+          disabled={exporting}
+        >
+          {#if exporting}
+            <RefreshCw size={13} class="animate-spin" /> Menyusun laporan…
+          {:else}
+            <QrCode size={13} /> Laporan QC + QR
+          {/if}
         </button>
       {/if}
       <button
@@ -225,6 +439,33 @@
       <p class="text-fg flex items-start gap-2">
         <Info size={16} class="text-fg-muted mt-0.5 shrink-0" />{error}
       </p>
+    </div>
+  {/if}
+
+  {#if exportError}
+    <div class="border-danger/50 bg-danger/5 rounded-xl border p-4 text-sm">
+      <p class="text-fg">{exportError}</p>
+    </div>
+  {/if}
+
+  {#if exportResult}
+    <div class="border-accent/60 bg-accent/5 rounded-xl border-2 p-4 text-sm">
+      <div class="flex flex-wrap items-start justify-between gap-2">
+        <div class="min-w-0">
+          <p class="text-fg flex items-center gap-2 font-medium">
+            <FileText size={15} class="text-accent shrink-0" /> Laporan QC tersimpan lokal
+          </p>
+          <p class="text-fg-muted mt-1 font-mono text-[11px] break-all">{exportResult.path}</p>
+          <p class="text-fg-muted mt-1 text-xs">
+            {exportResult.photos} foto bukti · {exportResult.qr
+              ? 'QR siap di laporan'
+              : 'QR tidak tersedia (qrencode belum terpasang)'} · tidak diunggah
+          </p>
+        </div>
+        <button type="button" class="gop-btn text-xs" onclick={() => void copyReportPath()}>
+          {#if copiedPath}<Check size={13} /> Tersalin{:else}<Copy size={13} /> Copy path{/if}
+        </button>
+      </div>
     </div>
   {/if}
 
@@ -408,6 +649,63 @@
       </p>
     {/if}
 
+    <section class="gop-card">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 class="gop-section-title flex items-center gap-2">
+            <Camera size={15} class="text-accent" /> Guided Photo QC ({capturedCount}/{photoSteps.length})
+          </h3>
+          <p class="text-fg-muted mt-1 max-w-2xl text-xs leading-relaxed">
+            Ambil foto bukti dengan frame panduan. Foto tetap lokal di memori sampai kamu export
+            laporan QC — tidak ada upload.
+          </p>
+        </div>
+        <StatusBadge
+          status={capturedCount === photoSteps.length ? 'ok' : 'attention'}
+          label={`${capturedCount}/${photoSteps.length} foto`}
+        />
+      </div>
+      <div class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {#each photoSteps as step (step.id)}
+          <div class="border-border bg-surface-muted/40 rounded-lg border p-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-fg text-sm font-semibold">{step.label}</p>
+                <p class="text-fg-muted mt-1 text-[11px] leading-relaxed">{step.tip}</p>
+              </div>
+              {#if photos[step.id]}
+                <img
+                  src={photos[step.id]}
+                  alt={`Foto ${step.label}`}
+                  class="border-border size-16 shrink-0 rounded-md border object-cover"
+                />
+              {/if}
+            </div>
+            <div class="mt-2 flex gap-1.5">
+              <button
+                type="button"
+                class="gop-btn px-2 py-1 text-[11px]"
+                onclick={() => void openPhoto(step.id)}
+              >
+                <Camera size={12} />
+                {photos[step.id] ? 'Ulangi' : 'Ambil foto'}
+              </button>
+              {#if photos[step.id]}
+                <button
+                  type="button"
+                  class="gop-btn px-2 py-1 text-[11px]"
+                  aria-label={`Hapus foto ${step.label}`}
+                  onclick={() => removePhoto(step.id)}
+                >
+                  <Trash2 size={12} />
+                </button>
+              {/if}
+            </div>
+          </div>
+        {/each}
+      </div>
+    </section>
+
     {#if role === 'teknisi'}
       <section class="gop-card">
         <h3 class="gop-section-title">Hardware detail</h3>
@@ -493,5 +791,63 @@
         </ul>
       </section>
     {/if}
+  {/if}
+
+  {#if activeStep}
+    <div
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Guided photo capture"
+    >
+      <div class="border-border bg-surface w-full max-w-2xl rounded-2xl border-2 p-4 shadow-2xl">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <p class="gop-label">Guided Photo QC</p>
+            <h3 class="text-fg text-lg font-semibold">{activeStep.label}</h3>
+            <p class="text-fg-muted mt-1 text-xs leading-relaxed">{activeStep.tip}</p>
+          </div>
+          <button type="button" class="gop-btn px-2 py-1 text-xs" onclick={closePhoto}>
+            <X size={13} /> Tutup
+          </button>
+        </div>
+        <div
+          class="border-accent/70 relative mt-3 overflow-hidden rounded-xl border-2 border-dashed bg-black"
+        >
+          <video
+            bind:this={videoEl}
+            class="block max-h-[55vh] w-full object-contain"
+            autoplay
+            muted
+            playsinline
+          ></video>
+          <div
+            class="pointer-events-none absolute inset-5 rounded-xl border-2 border-dashed border-white/80"
+          ></div>
+          <div class="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center p-3">
+            <span class="rounded bg-black/65 px-2 py-1 font-mono text-[10px] text-white">
+              Posisikan objek di dalam frame lalu ambil foto
+            </span>
+          </div>
+        </div>
+        {#if camError}
+          <p class="text-danger mt-2 text-sm">{camError}</p>
+        {/if}
+        <div class="mt-3 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            class="gop-btn-primary text-xs"
+            onclick={capturePhoto}
+            disabled={!!camError}
+          >
+            <Camera size={13} /> Ambil foto
+          </button>
+          <button type="button" class="gop-btn text-xs" onclick={closePhoto}>Batal</button>
+          {#if activePhoto && photos[activePhoto]}
+            <span class="text-fg-muted text-xs">Foto tersimpan — ambil ulang atau tutup.</span>
+          {/if}
+        </div>
+      </div>
+    </div>
   {/if}
 </div>

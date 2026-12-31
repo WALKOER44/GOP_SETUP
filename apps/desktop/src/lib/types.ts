@@ -590,6 +590,36 @@ export interface OwnershipCheck {
   advice: string | null;
 }
 
+export interface QcPhotoInput {
+  label: string;
+  data_url: string;
+}
+
+export interface QcReportInput {
+  role: string;
+  role_verdict: string;
+  device_name: string;
+  score: number;
+  verdict: string;
+  headline: string;
+  fingerprint: string;
+  generated_at_ms: number;
+  generated_label: string;
+  battery_line: string | null;
+  red_flags: string[];
+  checklist: string[];
+  notes: string[];
+  photos: QcPhotoInput[];
+}
+
+export interface QcReportResult {
+  path: string;
+  bytes: number;
+  generated_at_ms: number;
+  qr_available: boolean;
+  photos_included: number;
+}
+
 export interface CheckupReport {
   generated_at_ms: number;
   score: number;

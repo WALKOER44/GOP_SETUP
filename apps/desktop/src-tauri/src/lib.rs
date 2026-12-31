@@ -21,6 +21,7 @@ use gop_core::maintenance::{
     AppList, DiagnosisReport, NetToolResult, PluginList, RescueStatus, UpdateStatus,
 };
 use gop_core::paths::RuntimePaths;
+use gop_core::qc::{export_qc_report as export_qc_core, QcReportInput, QcReportResult};
 use gop_core::security::{FileAnalysis, ReportResult, SecurityAudit};
 use gop_core::storage::{CleanupResult, CleanupScan, DuplicateReport, StorageScan};
 use gop_core::{
@@ -163,6 +164,12 @@ async fn generate_report(format: String, redact: bool) -> Result<ReportResult, G
     run_blocking(move || gop_core::security::generate_report(&format, redact)).await?
 }
 
+/// Writes a self-contained instant QC report (HTML, photos, QR) under ~/GOP Reports.
+#[tauri::command]
+async fn export_qc_report(input: QcReportInput) -> Result<QcReportResult, GopError> {
+    run_blocking(move || export_qc_core(&input)).await?
+}
+
 /// Lists installed applications from available package managers (read-only).
 #[tauri::command]
 async fn list_apps() -> Result<AppList, GopError> {
@@ -279,6 +286,7 @@ pub fn run() {
             run_security_audit,
             analyze_file,
             generate_report,
+            export_qc_report,
             list_apps,
             ping_host,
             trace_host,
